@@ -2,7 +2,7 @@
 
 ## [1.3.0] 2026-12-13 · 自动并发与写入加速 / Adaptive concurrency
 
-- 胶卷模板支持卷名、帧号、逐张镜头、镜头库、地点名称、坐标与海拔。主表和导入编辑器分开显示这些字段，保留胶卷快速编辑覆盖备注的约定。 / Expanded film metadata and independent location fields. Quick film edits retain their existing comment behavior.
+- 胶卷模板支持卷名、帧号、逐张填写的镜头信息、地点名称、坐标与海拔。主表和导入编辑器分开显示这些字段，保留胶卷快速编辑覆盖备注的约定。 / Expanded film metadata and independent location fields. Quick film edits retain their existing comment behavior.
 - 自动按文件名尾号匹配帧号，可切换至列表顺序。预览与写入使用相同的匹配关系。 / Match by frame or order with a shared preview and write plan.
 
 - 新增可另存的 [JSON 胶卷模板](src/resources/DataPrism-template.json)，支持整卷默认值、逐张覆盖及字段校验。支持 TSV、JSONL、NDJSON、单条 JSON 和常用中文表头。 / Added a JSON roll template with defaults and per-photo overrides, TSV, JSON Lines, single-object JSON and Chinese column matching.

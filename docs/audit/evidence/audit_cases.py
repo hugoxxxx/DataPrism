@@ -1025,6 +1025,9 @@ def test_roll_examples_agree():
     from src.utils.resource_mgr import get_resource_path
 
     root = Path(get_resource_path("src/resources/DataPrism-template.json")).parents[2]
+    template = json.loads((root / "src/resources/DataPrism-template.json").read_bytes())
+    assert "lenses" not in template
+    assert all("lens_id" not in frame and frame["LensModel"] for frame in template["frames"])
     examples = root / "docs/import-examples"
     headers, rows = CSVParser(str(examples / "frames.tsv")).parse()
     mapping = {key: Editor._smart_match_header(None, key) for key in headers}

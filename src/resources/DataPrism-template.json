@@ -7,24 +7,13 @@
     "Film": "Kodak Portra 400",
     "ISO": 400
   },
-  "lenses": {
-    "normal": {
-      "LensMake": "Nikon",
-      "LensModel": "Nikkor 50mm f/1.8",
-      "FocalLength": 50,
-      "FocalLengthIn35mmFormat": 50
-    },
-    "wide": {
-      "LensMake": "Nikon",
-      "LensModel": "Nikkor 35mm f/2",
-      "FocalLength": 35,
-      "FocalLengthIn35mmFormat": 35
-    }
-  },
   "frames": [
     {
       "frame_number": 1,
-      "lens_id": "normal",
+      "LensMake": "Nikon",
+      "LensModel": "Nikkor 50mm f/1.8",
+      "FocalLength": 50,
+      "FocalLengthIn35mmFormat": 50,
       "DateTimeOriginal": "2026-10-01 09:30:00",
       "FNumber": 2.8,
       "ExposureTime": "1/125",
@@ -36,7 +25,10 @@
     },
     {
       "frame_number": 2,
-      "lens_id": "wide",
+      "LensMake": "Nikon",
+      "LensModel": "Nikkor 35mm f/2",
+      "FocalLength": 35,
+      "FocalLengthIn35mmFormat": 35,
       "DateTimeOriginal": "2026-10-01 11:20:00",
       "FNumber": 5.6,
       "ExposureTime": "1/250",

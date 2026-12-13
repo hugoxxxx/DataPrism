@@ -24,7 +24,7 @@ DataPrism is a tool for managing photo EXIF metadata (元数据管理工具). It
 
 1. 在左侧点击「另存 JSON 模板」，或使用[示例文件](src/resources/DataPrism-template.json)。示例为两张照片使用不同镜头的虚构记录，写入前请替换其中的器材、胶卷、地点、坐标和拍摄参数。 / Choose **Save JSON template** and replace the two example records with your own data.
 2. 保留 `dataprism_version` 为数字 `1`。`defaults` 是整卷共用字段，`frames` 中每个对象对应一张照片。省略字段会继承默认值，显式填写 `null` 或空字符串会跳过该字段，保留照片原值。 / Omitted fields inherit defaults. Explicit null or empty strings skip the field without clearing EXIF.
-3. 在顶层填写可选的 `roll_name`。镜头可以直接写在每张照片里，也可以在顶层 `lenses` 中定义，在每张照片里用 `lens_id` 引用。引用镜头时会替换整组默认镜头参数，逐张填写的值优先，适合变焦镜头。 / A frame may specify lens fields directly or reference a named lens. A reference replaces all default lens fields. Per-frame overrides take priority.
+3. 可在顶层填写卷名 `roll_name`。每张照片直接填写镜头品牌 `LensMake`、型号 `LensModel`、焦距 `FocalLength` 和等效焦距 `FocalLengthIn35mmFormat`。焦距以毫米为单位。 / Optionally set `roll_name` at the top level. Enter the lens make, model, focal length and 35 mm equivalent directly in each frame. Use millimetres for both focal lengths.
 4. 添加照片，点击「导入元数据」。核对预览中的文件名、帧号和匹配数量，再确认写入。 / Add photos and import metadata. Check filenames, frame numbers and the match count before writing.
 
 ### 照片匹配 / Matching
