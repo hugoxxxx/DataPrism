@@ -14,7 +14,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from src.core.csv_parser import CSVParser
+from src.core.csv_parser import CSVParser, match_header
+from src.core.roll_metadata import LENS_FIELDS, altitude, frame_number
 from src.utils import gps_utils
 from src.utils.i18n import tr
 from src.utils.validators import MetadataValidator
@@ -42,6 +43,9 @@ class MetadataEntry:
     location: str | None = None  # Geographic location / 地理位置
     frame_number: int | None = None  # Frame/shot number / 帧编号
     notes: str | None = None  # Additional notes / 附加备注
+    roll_name: str | None = None
+    gps: str | None = None
+    gps_altitude: float | str | None = None
 
 
 class MetadataParser:
@@ -100,7 +104,7 @@ class MetadataParser:
                     if not isinstance(row, dict) or "dataprism_version" in row:
                         raise ValueError(tr("Expected one photo object"))
                     entry = self._parse_entry(row)
-                    if not any(vars(entry).values()):
+                    if not any(v is not None for v in vars(entry).values()):
                         raise ValueError(tr("No recognized metadata fields"))
                     entries.append(entry)
                 except json.JSONDecodeError as exc:
@@ -119,21 +123,51 @@ class MetadataParser:
         frames = data.get("frames")
         if not isinstance(frames, list) or not frames:
             raise ValueError(tr("Expected a nonempty frames array"))
-        extra = set(data) - {"dataprism_version", "defaults", "frames"}
+        extra = set(data) - {"dataprism_version", "defaults", "frames", "roll_name", "lenses"}
         if extra:
             raise ValueError(tr("Unknown template field: {field}", field=sorted(extra)[0]))
+        roll = data.get("roll_name")
+        if roll is not None and not isinstance(roll, str):
+            raise ValueError(tr("Invalid roll name"))
         defaults = self._template_fields(data.get("defaults", {}), "defaults")
+        library = data.get("lenses", {})
+        if not isinstance(library, dict):
+            raise ValueError(tr("Invalid lens library"))
+        lenses = {}
+        for key, lens in library.items():
+            if not key.strip() or not isinstance(lens, dict) or not lens or set(lens) - LENS_FIELDS:
+                raise ValueError(tr("Invalid lens library"))
+            lenses[key] = self._template_fields(lens, f"lenses.{key}")
         entries = []
+        seen = set()
         for index, row in enumerate(frames):
             label = f"frames[{index}]"
-            fields = defaults | self._template_fields(row, label)
+            if not isinstance(row, dict):
+                raise ValueError(f"{label}: " + tr("Expected one photo object"))
+            row = row.copy()
+            lens_id = row.pop("lens_id", None)
+            fields = defaults.copy()
+            if lens_id is not None:
+                if not isinstance(lens_id, str) or lens_id not in lenses:
+                    raise ValueError(f"{label}: " + tr("Unknown lens: {name}", name=lens_id))
+                for key in LENS_FIELDS:
+                    fields.pop(key, None)
+                fields.update(lenses[lens_id])
+            fields.update(self._template_fields(row, label))
+            if roll is not None:
+                fields["roll_name"] = roll.strip() or None
             fields = {k: v for k, v in fields.items() if v is not None}
             try:
                 if not fields:
                     raise ValueError(tr("No recognized metadata fields"))
                 if ("GPSLatitude" in fields) != ("GPSLongitude" in fields):
                     raise ValueError(tr("Provide both latitude and longitude"))
-                entries.append(self._parse_entry(fields))
+                entry = self._parse_entry(fields)
+                if entry.frame_number is not None:
+                    if entry.frame_number in seen:
+                        raise ValueError(tr("Duplicate frame number: {number}", number=entry.frame_number))
+                    seen.add(entry.frame_number)
+                entries.append(entry)
             except ValueError as exc:
                 raise ValueError(f"{label}: {exc}") from exc
         return entries
@@ -144,7 +178,9 @@ class MetadataParser:
             raise ValueError(f"{label}: " + tr("Expected one photo object"))
         allowed = {"Make", "Model", "LensMake", "LensModel", "FocalLength",
                    "FocalLengthIn35mmFormat", "Film", "ISO", "FNumber", "ExposureTime",
-                   "DateTimeOriginal", "GPSLatitude", "GPSLongitude", "Notes"}
+                   "DateTimeOriginal", "GPSLatitude", "GPSLongitude", "Notes", "Location", "GPSAltitude"}
+        if label.startswith("frames["):
+            allowed.add("frame_number")
         result: dict[str, str | None] = {}
         for key, value in row.items():
             if key not in allowed:
@@ -229,7 +265,7 @@ class MetadataParser:
                 if not entries_data:
                     if not any(isinstance(v, list) for v in data.values()):
                         single = self._parse_entry(data)
-                        if any(vars(single).values()):
+                        if any(v is not None for v in vars(single).values()):
                             self.entries = [single]
                             return self.entries
                     raise ValueError(tr("Unknown JSON structure: Could not find metadata list"))
@@ -263,72 +299,20 @@ class MetadataParser:
         _, rows = parser.parse()
         if parser.issues:
             raise ValueError(tr("Unexpected field count: {rows}", rows=parser.issues[:10]))
-        self.entries = [self._parse_csv_row(row) for row in rows]
+        columns: dict[str, str] = {}
+        for key in parser.headers:
+            tag = key if key in ("GPSLatitudeRef", "GPSLongitudeRef", "GPSAltitudeRef") else match_header(key)
+            if tag == "IGNORE":
+                continue
+            if tag in columns.values():
+                raise ValueError(tr("Duplicate target: {field}", field=tr(tag)))
+            columns[key] = tag
+        self.entries = [
+            self._parse_entry({tag: row[key] for key, tag in columns.items() if row[key]})
+            for row in rows
+        ]
         return self.entries
 
-    def _parse_csv_row(self, row: dict[str, str]) -> MetadataEntry:
-        """
-        Parse a single CSV row / 解析单行 CSV
-        """
-        entry = MetadataEntry()
-        
-        # Field mapping / 字段映射（兼容多种列名）
-        aperture_fields = ['Aperture', 'aperture', 'FNumber', 'fnumber', 'f-stop']
-        shutter_fields = ['Shutter', 'shutter', 'ExposureTime', 'exposuretime', 'Speed']
-        iso_fields = ['ISO', 'iso', 'Sensitivity', 'sensitivity']
-        film_fields = ['Film', 'film', 'FilmStock', 'filmstock', 'Emulsion']
-        focal_fields = ['Focal', 'focal', 'FocalLength', 'focallength']
-        notes_fields = ['Notes', 'notes', 'Comments', 'comments']
-        
-        # Try to extract fields / 尝试提取字段
-        entry.camera_make = row.get('Make', '') or row.get('Manufacturer', '') or None
-        
-        # Priority for model: specific 'Model' field, then generic 'Camera' or 'Body'
-        # 型号优先从 'Model' 获取，其次是通用的 'Camera' 或 'Body'
-        for field in ['Model', 'model', 'Camera', 'camera', 'Body', 'body']:
-            if field in row and row[field]:
-                entry.camera_model = row[field]
-                break
-        
-        # Split Lens Make and Model
-        entry.lens_make = row.get('LensMake', '') or None
-        for field in ['LensModel', 'lensmodel', 'Lensmodel', 'Lens', 'lens']:
-            if field in row and row[field]:
-                entry.lens_model = row[field]
-                break
-        
-        for field in aperture_fields:
-            if field in row and row[field]:
-                entry.aperture = row[field]
-                break
-        
-        for field in shutter_fields:
-            if field in row and row[field]:
-                entry.shutter_speed = row[field]
-                break
-        
-        for field in iso_fields:
-            if field in row and row[field]:
-                entry.iso = row[field]
-                break
-        
-        for field in film_fields:
-            if field in row and row[field]:
-                entry.film_stock = row[field]
-                break
-        
-        for field in focal_fields:
-            if field in row and row[field]:
-                entry.focal_length = row[field]
-                break
-        
-        for field in notes_fields:
-            if field in row and row[field]:
-                entry.notes = row[field]
-                break
-        
-        return entry
-    
     def _parse_txt(self, file_path: str) -> list[MetadataEntry]:
         """
         Parse TXT metadata file / 解析 TXT 元数据文件
@@ -417,6 +401,7 @@ class MetadataParser:
             metadata.film_stock = str(context.get('film_stock', '')) or None
             metadata.iso = str(context.get('speed', '')) or None
             metadata.shot_date = str(context.get('shot_date', '')) or None
+            metadata.roll_name = str(context.get("roll_name") or "") or None
             metadata.camera_make = str(context.get('camera_make', '')) or None
         
         # Field mapping with fallbacks / 字段映射和备选项
@@ -432,8 +417,8 @@ class MetadataParser:
         focal_35mm_fields = ['focal_length_35mm', 'focal35mm', '35mm_focal', 'FocalLengthIn35mmFormat']
         timestamp_fields = ['timestamp', 'date', 'time', 'datetime', 'DateTimeOriginal', 'shot_time', 'shooting_date', 'create_time', 'created_at']
         shot_date_fields = ['shot_date', 'shot_date_str', 'date_string', 'DateString', 'DateTimeOriginal', 'DateTime', 'CreateDate', 'ModifyDate', 'SubSecDateTimeOriginal', 'date', 'time', 'datetime']
-        location_fields = ['location', 'geo', 'gps', 'GPSInfo', 'GPSLatitude', 'GPSLongitude', 'GPSAltitude', 'GPSLatitudeRef', 'GPSLongitudeRef', 'place', 'address']
-        frame_fields = ['frame', 'frame_number', 'number', 'shot_number', 'ImageNumber', 'frame_id']
+        location_fields = ['Location', 'location', 'place', 'address', 'geo', 'gps', 'GPSInfo']
+        frame_fields = ['frame_number', 'FrameNumber', 'frame', 'number', 'shot_number', 'ImageNumber', 'frame_id']
         notes_fields = ['notes', 'comments', 'comment', 'UserComment', 'Notes', 'remarks', 'description']
         
         def extract_val(fields, entry_dict):
@@ -579,43 +564,35 @@ class MetadataParser:
         gps_lon = entry.get('GPSLongitude')
         gps_lat_ref = entry.get('GPSLatitudeRef')
         gps_lon_ref = entry.get('GPSLongitudeRef')
-        if gps_lat is not None and gps_lon is not None:
-            formatted = gps_utils.format_gps_pair(gps_lat, gps_lat_ref, gps_lon, gps_lon_ref)
-            if not formatted:
+        if (gps_lat is None) != (gps_lon is None):
+            raise ValueError(tr("Provide both latitude and longitude"))
+        if gps_lat is not None:
+            metadata.gps = gps_utils.format_gps_pair(gps_lat, gps_lat_ref, gps_lon, gps_lon_ref)
+            if not metadata.gps:
                 raise ValueError(tr("Invalid GPS coordinates"))
-            metadata.location = formatted
-        if not metadata.location:
-            # Fallback: first available location-like field
-            for field in location_fields:
-                if field in entry and entry[field]:
-                    value = entry[field]
-                    if isinstance(value, dict):
-                        metadata.location = ', '.join(f"{k}:{v}" for k, v in value.items())
-                    elif isinstance(value, (list, tuple)):
-                        metadata.location = ', '.join(str(x) for x in value)
-                    else:
-                        loc_str = str(value).strip()
-                        # Try to standardize if it looks like coordinates (comma or semicolon)
-                        if any(c in loc_str for c in [',', ';']):
-                            sep = ';' if ';' in loc_str and ',' not in loc_str else ','
-                            parts = [p.strip() for p in loc_str.split(sep) if p.strip()]
-                            if len(parts) >= 2:
-                                formatted = gps_utils.format_gps_pair(parts[0], None, parts[1], None, strict=True)
-                                if formatted:
-                                    metadata.location = formatted
-                                    break
-                        metadata.location = loc_str
-                    break
-        
-        # Parse frame number / 解析帧编号
+        metadata.gps_altitude = altitude(entry.get("GPSAltitude"), entry.get("GPSAltitudeRef"))
+        for field in location_fields:
+            value = entry.get(field)
+            if not value:
+                continue
+            if isinstance(value, dict):
+                value = ", ".join(f"{k}:{v}" for k, v in value.items())
+            elif isinstance(value, (list, tuple)):
+                value = ", ".join(map(str, value))
+            text = str(value).strip()
+            coordinates = gps_utils.parse_location_string(text.replace(";", ","))
+            if coordinates and field != "Location":
+                metadata.gps = metadata.gps or coordinates
+            elif not metadata.location:
+                metadata.location = text
+        roll = entry.get("roll_name", entry.get("RollName", entry.get("TapeName")))
+        if roll:
+            metadata.roll_name = str(roll).strip()
         for field in frame_fields:
-            if field in entry and entry[field]:
-                try:
-                    metadata.frame_number = int(entry[field])
-                except (ValueError, TypeError):
-                    pass
+            if entry.get(field) not in (None, ""):
+                metadata.frame_number = frame_number(entry[field])
                 break
-        
+
         # Extract notes / 提取备注
         for field in notes_fields:
             if field in entry and entry[field]:

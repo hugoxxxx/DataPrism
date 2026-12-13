@@ -6,7 +6,9 @@ CSV 到 EXIF 数据转换器
 """
 
 from src.core.metadata_parser import MetadataEntry
+from src.core.roll_metadata import altitude, frame_number
 from src.utils.gps_utils import coordinate, display
+from src.utils.i18n import tr
 
 
 class CSVConverter:
@@ -35,6 +37,7 @@ class CSVConverter:
         
         for i, row in enumerate(csv_rows):
             entry = MetadataEntry()
+            coords = {}
             # Convert fields
             # 转换字段
             for csv_col, exif_field in mappings['fields'].items():
@@ -42,37 +45,24 @@ class CSVConverter:
                 if not value:
                     continue
                 
-                if exif_field == 'DateTimeOriginal':
+                if exif_field == "RollName":
+                    entry.roll_name = value
+                elif exif_field == "FrameNumber":
+                    entry.frame_number = frame_number(value)
+                elif exif_field == "Location":
+                    entry.location = value
+                elif exif_field == "GPSAltitude":
+                    entry.gps_altitude = altitude(value)
+                elif exif_field == 'DateTimeOriginal':
                     # Date format conversion: 2026-01-23 → 2026:01:23
                     # 日期格式转换
                     entry.shot_date = CSVConverter._convert_datetime(value)
                 
-                elif exif_field == 'GPSLatitude':
-                    # Decimal → DMS, generate 2 EXIF fields
-                    # 十进制 → DMS，生成 2 个 EXIF 字段
-                    lat_ref = mappings['gps_refs'].get(csv_col, 'N')
-                    lat_dms = CSVConverter._decimal_to_dms_display(
-                        value, 'lat', lat_ref
-                    )
-                    # Store in location field for display
-                    # 存储在 location 字段用于显示
-                    if not entry.location:
-                        entry.location = lat_dms
-                    else:
-                        entry.location = f"{lat_dms}, {entry.location}"
-                
-                elif exif_field == 'GPSLongitude':
-                    # Decimal → DMS
-                    lon_ref = mappings['gps_refs'].get(csv_col, 'E')
-                    lon_dms = CSVConverter._decimal_to_dms_display(
-                        value, 'lon', lon_ref
-                    )
-                    # Append to location
-                    if not entry.location:
-                        entry.location = lon_dms
-                    else:
-                        entry.location = f"{entry.location}, {lon_dms}"
-                
+                elif exif_field in ("GPSLatitude", "GPSLongitude"):
+                    axis = "lat" if exif_field == "GPSLatitude" else "lon"
+                    ref = mappings["gps_refs"].get(csv_col, "N" if axis == "lat" else "E")
+                    coords[axis] = CSVConverter._decimal_to_dms_display(value, axis, ref)
+
                 elif exif_field == 'FNumber':
                     entry.aperture = value
                 
@@ -105,6 +95,10 @@ class CSVConverter:
                 elif exif_field == 'Notes':
                     entry.notes = value
             
+            if coords:
+                if len(coords) != 2:
+                    raise ValueError(tr("Line {line}: {error}", line=i+2, error=tr("Provide both latitude and longitude")))
+                entry.gps = f"{coords['lat']}, {coords['lon']}"
             metadata_entries.append(entry)
         
         return metadata_entries

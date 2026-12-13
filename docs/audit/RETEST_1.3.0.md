@@ -34,3 +34,9 @@ The Windows benchmark covers synthetic JPEGs only. Timings include readback and 
 ## 元数据模板复测 / Metadata template follow-up
 
 94 项测试通过，src 语句覆盖率 71%。另存 JSON 模板后从界面重新导入，使用内置 ExifTool 向两张临时 JPEG 写入并回读。验证默认参数、逐张覆盖、空值跳过、零度坐标、模板字段错误、重复键和 JSONL 坏行定位。表格示例经过界面列名匹配及转换，和 JSON 模板、JSONL 的写入字段对照。测试未使用用户照片。
+
+## 胶卷、帧号和地点复测 / Roll and location follow-up
+
+最终源码回归 104 项通过，src 语句覆盖率 73%。Pyright 检查 src 为 0 错误、0 警告，Ruff F 检查通过。复测覆盖帧号 0、跳号、重复帧号和文件尾号、偏移、倒序、镜头引用与覆盖、卷名、地点、GPS、零海拔及负海拔。JSON、JSONL 和中文 TSV 样例的写入字段相同。仅修改了项目样图的临时副本和合成文件。
+
+额外实测合成 JPEG、TIFF、PNG，写入后重新读取，均保留中文卷名、帧号 0、地点、负海拔和独立备注。未验证 DNG、其他扫描软件对 XMP 字段的展示或不同操作系统。之前的性能表不代表本次新增字段后的批量耗时。

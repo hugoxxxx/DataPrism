@@ -6,10 +6,9 @@ Metadata editor dialog for previewing and modifying imported metadata
 """
 
 import os
-import re
 
-from PySide6.QtCore import QSize, Qt, QThreadPool, Signal
-from PySide6.QtGui import QFont, QIcon, QPixmap
+from PySide6.QtCore import QRegularExpression, QSize, Qt, QThreadPool, Signal
+from PySide6.QtGui import QFont, QIcon, QPixmap, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -29,8 +28,17 @@ from PySide6.QtWidgets import (
 )
 
 from src.core.csv_converter import CSVConverter
+from src.core.csv_parser import match_header
 from src.core.metadata_parser import MetadataEntry
 from src.core.photo_model import PhotoItem
+from src.core.roll_metadata import (
+    FRAME,
+    PLACE,
+    ROLL,
+    altitude_tags,
+    frame_number,
+    match_frames,
+)
 from src.core.task_scheduler import submit_preview, trim_cache
 from src.core.thumbnail_worker import ThumbnailWorker
 from src.ui.style_manager import StyleManager
@@ -68,6 +76,8 @@ class MetadataEditorDialog(QDialog):
         self.mappings = {}  # {csv_column: {'field_combo': QComboBox, 'gps_combo': QComboBox}}
         self.current_index = 0
         self.offset = 0
+        self.pairs = {}
+        self.match_error = ""
         self.thumb_cache = {} # Local preview cache for performance / 预览缓存提升性能
         self.threadpool = QThreadPool.globalInstance()
         self._loading_thumbnails = {} # {file_path: bool} - tracked for safety
@@ -150,6 +160,10 @@ class MetadataEditorDialog(QDialog):
         
         self.exif_fields = [
             (tr("Ignore"), "IGNORE"),
+            (tr("RollName"), "RollName"),
+            (tr("FrameNumber"), "FrameNumber"),
+            (tr("Location"), "Location"),
+            (tr("GPSAltitude"), "GPSAltitude"),
             (tr("DateTimeOriginal"), "DateTimeOriginal"),
             (tr("GPSLatitude"), "GPSLatitude"),
             (tr("GPSLongitude"), "GPSLongitude"),
@@ -278,12 +292,7 @@ class MetadataEditorDialog(QDialog):
         
         self.metadata_list = QListWidget(record_box)
         self.metadata_list.setStyleSheet(StyleManager.get_list_style())
-        for i, entry in enumerate(self.metadata_entries):
-            # 仅显示序号，如 #01, #02
-            display_text = f"#{i+1:02d}"
-            item = QListWidgetItem(display_text)
-            item.setData(Qt.ItemDataRole.UserRole, i)
-            self.metadata_list.addItem(item)
+        self._refresh_metadata_list()
         self.metadata_list.itemClicked.connect(self.on_metadata_selected)
         
         # Add context menu for removal / 添加右键移除功能
@@ -313,6 +322,7 @@ class MetadataEditorDialog(QDialog):
         scroll.setStyleSheet("background: transparent;")
         
         scroll_content = QWidget()
+        self.editor_content = scroll_content
         scroll_content.setObjectName("ScrollContent")
         scroll_content.setStyleSheet("background: transparent;")
         scroll_vbox = QVBoxLayout(scroll_content)
@@ -351,6 +361,12 @@ class MetadataEditorDialog(QDialog):
             lbl.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY};")
             form.addRow(lbl, widget)
 
+        self.edit_roll = QLineEdit(s1)
+        self.edit_frame = QLineEdit(s1)
+        self.edit_frame.setValidator(QRegularExpressionValidator(QRegularExpression("[0-9]{0,9}"), self.edit_frame))
+        self.edit_frame.editingFinished.connect(self._update_frame)
+        add_field(f1, tr("RollName"), self.edit_roll)
+        add_field(f1, tr("FrameNumber"), self.edit_frame)
         add_field(f1, tr("Camera Make:"), self.edit_make)
         add_field(f1, tr("Camera Model:"), self.edit_model)
         add_field(f1, tr("Lens Make:"), self.edit_lens_make)
@@ -374,10 +390,15 @@ class MetadataEditorDialog(QDialog):
         self.edit_film_stock = QLineEdit(s3)
         self.edit_shot_date = QLineEdit(s3)
         self.edit_location = QLineEdit(s3)
+        self.edit_gps = QLineEdit(s3)
+        self.edit_gps.setPlaceholderText(tr("Latitude, longitude"))
+        self.edit_altitude = QLineEdit(s3)
         self.edit_notes = QLineEdit(s3)
         add_field(f3, tr("Film Stock:"), self.edit_film_stock)
         add_field(f3, tr("Shot Date:"), self.edit_shot_date)
         add_field(f3, tr("Location:"), self.edit_location)
+        add_field(f3, tr("Coordinates"), self.edit_gps)
+        add_field(f3, tr("GPSAltitude"), self.edit_altitude)
         add_field(f3, tr("Notes:"), self.edit_notes)
         scroll_vbox.addWidget(s3)
         
@@ -392,20 +413,28 @@ class MetadataEditorDialog(QDialog):
         off_cont = QWidget(bottom)
         off_hbox = QHBoxLayout(off_cont)
         off_hbox.setContentsMargins(0, 0, 0, 0)
-        off_lbl = QLabel(tr("Sequence Offset"), off_cont)
+        self.match_mode = QComboBox(off_cont)
+        self.match_mode.addItem(tr("Automatic"), "auto")
+        self.match_mode.addItem(tr("Filename number"), "frame")
+        self.match_mode.addItem(tr("List order"), "order")
+        self.match_mode.setStyleSheet(StyleManager.get_input_style())
+        self.match_mode.setToolTip(tr("Filename number + offset = frame number"))
+        self.match_mode.currentIndexChanged.connect(self.on_offset_changed)
+        off_lbl = QLabel(tr("Offset"), off_cont)
         off_lbl.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY};")
         self.offset_spin = QSpinBox(off_cont)
-        self.offset_spin.setRange(-20, 20)
+        self.offset_spin.setRange(-999999, 999999)
+        self.offset_spin.setToolTip(tr("Filename number + offset = frame number"))
         self.offset_spin.setStyleSheet(StyleManager.get_input_style())
         self.offset_spin.valueChanged.connect(self.on_offset_changed)
         self.warning_label = QLabel(off_cont)
         self.warning_label.setWordWrap(True)
         self.warning_label.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY}; font-size: 12px;")
+        off_hbox.addWidget(self.match_mode, 1)
         off_hbox.addWidget(off_lbl)
         off_hbox.addWidget(self.offset_spin)
-        off_hbox.addSpacing(6)
-        off_hbox.addWidget(self.warning_label, 1)
         bot_vbox.addWidget(off_cont)
+        bot_vbox.addWidget(self.warning_label)
         
         btn_cont = QWidget(bottom)
         btn_hbox = QHBoxLayout(btn_cont)
@@ -457,7 +486,8 @@ class MetadataEditorDialog(QDialog):
         self.setStyleSheet(StyleManager.get_main_style())
         for e in [self.edit_make, self.edit_model, self.edit_lens_make, self.edit_lens_model,
                   self.edit_aperture, self.edit_shutter, self.edit_iso, self.edit_focal_length, self.edit_focal_35mm,
-                  self.edit_film_stock, self.edit_shot_date, self.edit_location, self.edit_notes]:
+                  self.edit_film_stock, self.edit_shot_date, self.edit_location, self.edit_notes,
+                  self.edit_roll, self.edit_frame, self.edit_gps, self.edit_altitude]:
             e.setStyleSheet(StyleManager.get_input_style())
 
         # Initial mapping parse if data exists (Moved to end to ensure widgets exist)
@@ -472,42 +502,7 @@ class MetadataEditorDialog(QDialog):
         self.mapping_pane.setVisible(self.map_toggle.isChecked())
 
     def _smart_match_header(self, header: str) -> str:
-        h = header.lower().strip()
-        chinese = {
-            "相机品牌": "Make", "相机型号": "Model", "镜头品牌": "LensMake", "镜头型号": "LensModel",
-            "光圈": "FNumber", "快门": "ExposureTime", "快门速度": "ExposureTime", "感光度": "ISO",
-            "焦距": "FocalLength", "等效焦距": "FocalLengthIn35mmFormat", "胶卷": "Film",
-            "胶卷型号": "Film", "备注": "Notes", "拍摄时间": "DateTimeOriginal", "拍摄日期": "DateTimeOriginal",
-            "日期": "DateTimeOriginal", "经度": "GPSLongitude", "纬度": "GPSLatitude",
-        }
-        if h in chinese:
-            return chinese[h]
-        exact = {key.lower(): key for key in (
-            "Make", "Model", "LensModel", "LensMake", "ExposureTime", "FNumber",
-            "FocalLength", "FocalLengthIn35mmFormat", "Notes", "ISO", "DateTimeOriginal",
-            "GPSLatitude", "GPSLongitude")}
-        compact = re.sub(r"[ _-]", "", h)
-        if compact in exact:
-            return exact[compact]
-        if "lens" in h:
-            return "LensMake" if "make" in h else "LensModel"
-        if "camera" in h and "make" in h:
-            return "Make"
-        if compact in ("comment", "usercomment"):
-            return "Notes"
-        if "exposure" in h and "time" in h: return "ExposureTime"
-        if any(k in h for k in ['date', 'time']): return "DateTimeOriginal"
-        if 'lat' in h: return "GPSLatitude"
-        if any(k in h for k in ['lon', 'lng']): return "GPSLongitude"
-        if any(k in h for k in ['camera', 'body', 'model']): return "Model"
-        if 'lens' in h: return "LensModel"
-        if 'iso' in h: return "ISO"
-        if any(k in h for k in ['aperture', 'f-']): return "FNumber"
-        if any(k in h for k in ['shutter', 'speed']): return "ExposureTime"
-        if '35mm' in h or 'equivalent' in h: return "FocalLengthIn35mmFormat"
-        if 'focal' in h: return "FocalLength"
-        if 'film' in h: return "Film"
-        return "IGNORE"
+        return match_header(header)
 
     def on_mapping_changed(self):
         """Real-time re-processing using industrial-grade CSVConverter"""
@@ -542,17 +537,18 @@ class MetadataEditorDialog(QDialog):
         try:
             self.metadata_entries = CSVConverter.convert_rows(self.raw_rows, mappings_dict, self.photos)
         except ValueError as exc:
-            self.mapping_error = tr("Invalid coordinates: {error}", error=exc)
+            self.mapping_error = tr("Invalid record: {error}", error=exc)
             self.metadata_entries = []
+        self._current_metadata_idx = None
         self._refresh_metadata_list()
-        self.load_photo(max(self.current_index, 0))
         self.check_count_match()
+        self.load_photo(max(self.current_index, 0))
 
     def _refresh_metadata_list(self):
         if not self.metadata_list: return
         self.metadata_list.clear()
         for i, entry in enumerate(self.metadata_entries):
-            display_text = f"#{i+1:02d}"
+            display_text = f"#{entry.frame_number:02d}" if entry.frame_number is not None else f"· {i+1:02d}"
             item = QListWidgetItem(display_text)
             item.setData(Qt.ItemDataRole.UserRole, i)
             self.metadata_list.addItem(item)
@@ -578,7 +574,7 @@ class MetadataEditorDialog(QDialog):
                 self.photo_list.setCurrentRow(photo_index)
                 self._update_preview(photo_index)
                 
-                meta_idx = photo_index + self.offset
+                meta_idx = self.pairs.get(photo_index, -1)
                 if 0 <= meta_idx < len(self.metadata_entries):
                     self._update_editor_fields(self.metadata_entries[meta_idx], meta_idx)
                     self.metadata_list.setCurrentRow(meta_idx)
@@ -593,7 +589,7 @@ class MetadataEditorDialog(QDialog):
                 self._update_editor_fields(self.metadata_entries[meta_index], meta_index)
                 self.metadata_list.setCurrentRow(meta_index)
                 
-                p_idx = meta_index - self.offset
+                p_idx = next((i for i, j in self.pairs.items() if j == meta_index), -1)
                 if 0 <= p_idx < len(self.photos):
                     # CRITICAL: Sync current_index so async preview worker accepts the result
                     # 关键：同步 current_index，确保异步预览加载器接受返回结果
@@ -608,6 +604,11 @@ class MetadataEditorDialog(QDialog):
 
     def _update_editor_fields(self, entry, meta_idx):
         self._current_metadata_idx = meta_idx
+        self.editor_content.setEnabled(meta_idx is not None)
+        self.edit_roll.setText(entry.roll_name or "")
+        self.edit_frame.setText(str(entry.frame_number) if entry.frame_number is not None else "")
+        self.edit_gps.setText(entry.gps or "")
+        self.edit_altitude.setText(str(entry.gps_altitude) if entry.gps_altitude is not None else "")
         self.edit_make.setText(entry.camera_make or "")
         self.edit_model.setText(entry.camera_model or "")
         self.edit_lens_make.setText(entry.lens_make or "")
@@ -693,15 +694,30 @@ class MetadataEditorDialog(QDialog):
         if 0 <= self.current_index < len(self.photos) and self.photos[self.current_index].file_path == path:
             self.preview_label.setText(tr("Preview Failed"))
 
+    def _update_frame(self):
+        idx = self._current_metadata_idx
+        if idx is None:
+            return
+        if self.metadata_entries[idx].frame_number != frame_number(self.edit_frame.text()):
+            self._save_current_metadata()
+            self.check_count_match()
+            self.load_metadata(idx)
+
     def on_offset_changed(self):
         self._save_current_metadata()
         self.offset = self.offset_spin.value()
         self.check_count_match()
-        self.load_photo(self.current_index)
+        self.load_photo(max(0, self.current_index))
 
     def _save_current_metadata(self):
         if self._current_metadata_idx is None: return
         e = self.metadata_entries[self._current_metadata_idx]
+        e.roll_name = self.edit_roll.text().strip() or None
+        e.frame_number = frame_number(self.edit_frame.text())
+        idx = self._current_metadata_idx
+        self.metadata_list.item(idx).setText(f"#{e.frame_number:02d}" if e.frame_number is not None else f"· {idx+1:02d}")
+        e.gps = self.edit_gps.text().strip() or None
+        e.gps_altitude = self.edit_altitude.text().strip() or None
         e.camera_make = self.edit_make.text().strip() or None
         e.camera_model = self.edit_model.text().strip() or None
         e.lens_make = self.edit_lens_make.text().strip() or None
@@ -720,30 +736,39 @@ class MetadataEditorDialog(QDialog):
 
     def check_count_match(self):
         p_c = len(self.photos)
+        self.match_error = ""
+        try:
+            self.pairs, numbered = match_frames(
+                self.photos, self.metadata_entries, self.match_mode.currentData(), self.offset
+            )
+        except ValueError as exc:
+            self.match_error = str(exc)
+            self.pairs, numbered = {}, False
         matched = 0
-        for idx in range(self.offset, p_c + self.offset):
-            if 0 <= idx < len(self.metadata_entries):
-                try:
-                    matched += bool(self._build_exif_dict(self.metadata_entries[idx]))
-                except ValueError:
-                    continue
+        for idx in self.pairs.values():
+            try:
+                matched += bool(self._build_exif_dict(self.metadata_entries[idx]))
+            except ValueError:
+                continue
         count = len(self.metadata_entries)
-        self.warning_label.setText(self.mapping_error or
-            f"{tr('Matched')} {matched}/{p_c} · {tr('Records')} {count}")
-        ok = not self.mapping_error and matched == p_c == count
+        mode = tr("Filename number") if numbered else tr("List order")
+        self.warning_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.warning_label.setText(self.mapping_error or self.match_error or
+            f"{mode} · {tr('Matched')} {matched}/{p_c} · {tr('Records')} {count}")
+        ok = not self.mapping_error and not self.match_error and matched == p_c == count
         self.warning_label.setStyleSheet("color: #7BD6A5;" if ok else "color: #FFAA88;")
 
     def on_write_metadata(self):
         self._save_current_metadata()
         self.check_count_match()
-        if self.mapping_error:
-            QMessageBox.warning(self, tr("Write Metadata"), self.mapping_error)
+        if self.mapping_error or self.match_error:
+            QMessageBox.warning(self, tr("Write Metadata"), self.mapping_error or self.match_error)
             return
         tasks = []
         m_idx = 0
         try:
             for i, photo in enumerate(self.photos):
-                m_idx = i + self.offset
+                m_idx = self.pairs.get(i, -1)
                 if 0 <= m_idx < len(self.metadata_entries):
                     exif = self._build_exif_dict(self.metadata_entries[m_idx])
                     if exif:
@@ -754,8 +779,11 @@ class MetadataEditorDialog(QDialog):
         if not tasks:
             QMessageBox.warning(self, tr("Write Metadata"), tr("No matching edits"))
             return
-        reply = QMessageBox.question(self, tr("Write Metadata"),
-            tr("This will modify EXIF data in all {count} photos. Continue?").format(count=len(tasks)))
+        summary = tr("This will modify EXIF data in all {count} photos. Continue?", count=len(tasks))
+        if len(tasks) != len(self.photos) or len(tasks) != len(self.metadata_entries):
+            summary += "\n" + tr("Skipped photos: {photos}. Unused records: {records}.",
+                                 photos=len(self.photos)-len(tasks), records=len(self.metadata_entries)-len(tasks))
+        reply = QMessageBox.question(self, tr("Write Metadata"), summary)
         if reply == QMessageBox.StandardButton.Yes:
             self.requests_write.emit(tasks)
             self.accept()
@@ -781,13 +809,24 @@ class MetadataEditorDialog(QDialog):
             exif['FocalLengthIn35mmFormat'] = entry.focal_length_35mm.replace('mm', '').replace('MM', '').strip()
         if entry.film_stock:
             exif['ImageDescription'] = entry.film_stock
+        if entry.roll_name:
+            exif[ROLL] = entry.roll_name
+        if entry.frame_number is not None:
+            exif[FRAME] = str(frame_number(entry.frame_number))
+        coordinates = entry.gps
         if entry.location:
-            gps = gps_utils.parse_gps_to_exif(entry.location)
-            if not gps and ("," in entry.location and re.match(r"^[+-]?\d", entry.location) or "°" in entry.location):
-                raise ValueError(entry.location)
-            if gps:
-                exif['GPSLatitude'], exif['GPSLatitudeRef'], exif['GPSLongitude'], exif['GPSLongitudeRef'] = gps
-        
+            if not coordinates and gps_utils.parse_gps_to_exif(entry.location):
+                coordinates = entry.location
+            else:
+                exif[PLACE] = entry.location
+        if coordinates:
+            gps = gps_utils.parse_gps_to_exif(coordinates)
+            if not gps:
+                raise ValueError(tr("Invalid GPS coordinates"))
+            exif['GPSLatitude'], exif['GPSLatitudeRef'], exif['GPSLongitude'], exif['GPSLongitudeRef'] = gps
+        if entry.gps_altitude is not None:
+            exif.update(altitude_tags(entry.gps_altitude))
+
         # Shot Date - Map to DateTimeOriginal
         if entry.shot_date:
             # Standardize date format for EXIF: Replace -, / with :
@@ -835,8 +874,8 @@ class MetadataEditorDialog(QDialog):
             self._refresh_photo_list()
             # Safety: clamp index
             new_idx = min(index, len(self.photos) - 1)
-            self.load_photo(new_idx)
             self.check_count_match()
+            self.load_photo(new_idx)
 
     def remove_metadata_record(self, index):
         if len(self.metadata_entries) <= 1:
@@ -850,8 +889,8 @@ class MetadataEditorDialog(QDialog):
             self._refresh_metadata_list()
             # Safety child load
             new_idx = min(index, len(self.metadata_entries) - 1)
-            self.load_metadata(new_idx)
             self.check_count_match()
+            self.load_metadata(new_idx)
 
     def _refresh_photo_list(self):
         self.photo_list.blockSignals(True)
@@ -870,7 +909,9 @@ class MetadataEditorDialog(QDialog):
         if self.current_index is not None and 0 <= self.current_index < len(self.photos):
             selected_path = self.photos[self.current_index].file_path
             
+        self._save_current_metadata()
         self.photos.reverse()
+        self.check_count_match()
         self._refresh_photo_list()
         
         # Restore selection by path / 按路径恢复选中状态
@@ -906,7 +947,9 @@ class MetadataEditorDialog(QDialog):
                 new_photos.append(photo_map[path])
         
         if len(new_photos) == len(self.photos):
+            self._save_current_metadata()
             self.photos = new_photos
+            self.check_count_match()
             # Sync selection state / 同步当前选中态
             current = self.photo_list.currentItem()
             if current:

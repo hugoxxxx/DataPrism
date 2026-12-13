@@ -5,6 +5,7 @@ import os
 import re
 from fractions import Fraction
 
+from src.core.roll_metadata import ALTITUDE, ALTITUDE_REF, ROLL_TAGS
 from src.utils.i18n import tr
 
 
@@ -19,7 +20,10 @@ def matches(tag, expected, actual):
         return actual in (None, "")
     if actual is None:
         return False
+    if tag == ALTITUDE_REF:
+        return str(actual) == ("1" if expected == "Below Sea Level" else "0")
     if tag in {
+        ALTITUDE,
         "FNumber",
         "ExposureTime",
         "FocalLength",
@@ -54,7 +58,12 @@ def verify(tasks, stderr, data):
         path = task["file_path"]
         code, note = messages.get(i, (None, tr("No completion marker")))
         entry = data.get(path, {})
-        wrong = [k for k, v in task["exif_data"].items() if v is not None and not matches(k, v, entry.get(k))]
+        wrong = []
+        for tag, expected in task["exif_data"].items():
+            # ExifTool JSON omits the group prefix for explicitly requested tags.
+            key = tag.split(":")[-1] if tag in ROLL_TAGS else tag
+            if expected is not None and not matches(tag, expected, entry.get(key)):
+                wrong.append(tag)
         if code is None or (not entry and code == 0):
             status = "unknown"
         elif code:

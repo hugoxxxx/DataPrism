@@ -21,6 +21,15 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QPixmap
 
+from src.core.roll_metadata import (
+    ALTITUDE,
+    FRAME,
+    PLACE,
+    ROLL,
+    altitude,
+    altitude_tags,
+    frame_number,
+)
 from src.utils import gps_utils
 from src.utils.i18n import tr
 from src.utils.validators import MetadataValidator
@@ -56,6 +65,8 @@ class PhotoItem:
     focal_length_35mm: str | None = None  # e.g., "50mm"
     location: str | None = None  # e.g., "Tokyo, JP"
     serial_number: str | None = None
+    gps: str | None = None
+    gps_altitude: float | None = None
     rotation: int = 0  # Rotation in degrees / 旋转角度 (0, 90, 180, 270)
 
 
@@ -87,6 +98,11 @@ class PhotoDataModel(QAbstractTableModel):
         "Film Stock",
         "Location",
         "Date",
+        "RollName",
+        "FrameNumber",
+        "Coordinates",
+        "GPSAltitude",
+        "Notes",
     )
 
     # Signal emitted when data changes and needs to be written to EXIF
@@ -121,9 +137,9 @@ class PhotoDataModel(QAbstractTableModel):
             return Qt.ItemFlag.NoItemFlags
 
         col = index.column()
-        # Columns that can be edited: C-Make(1) to Date(12)
-        # 可编辑的列：相机品牌(1) 到 日期(12)
-        if 1 <= col <= 12 and self.photos[index.row()].exif_data is not None:
+        # Columns that can be edited: C-Make through Notes
+        # 可编辑的列：相机品牌到备注
+        if 1 <= col < len(self.COLUMNS) and self.photos[index.row()].exif_data is not None:
             return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEditable
 
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
@@ -135,7 +151,7 @@ class PhotoDataModel(QAbstractTableModel):
 
         row = index.row()
         col = index.column()
-        if not 0 <= row < len(self.photos) or not 1 <= col <= 12:
+        if not 0 <= row < len(self.photos) or not 1 <= col < len(self.COLUMNS):
             return False
         photo = self.photos[row]
         if photo.exif_data is None:
@@ -145,13 +161,16 @@ class PhotoDataModel(QAbstractTableModel):
         fields = {tag: text}
         if col == 10:
             fields = {"UserComment": f"Film: {text}" if text else "", "ImageDescription": text}
-        elif col == 11:
-            gps = gps_utils.parse_gps_to_exif(text)
-            if gps:
-                fields = dict(zip(("GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef"), gps))
-            elif "," in text and re.match(r"^[+-]?\d", text):
-                return False
         try:
+            if tag == FRAME and text:
+                fields[tag] = str(frame_number(text))
+            elif tag == ALTITUDE:
+                fields = altitude_tags(text)
+            elif tag == "Coordinates":
+                gps = gps_utils.parse_gps_to_exif(text) if text else ("", "", "", "")
+                if not gps:
+                    return False
+                fields = dict(zip(("GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef"), gps))
             fields = MetadataValidator.normalize_fields(fields)
         except ValueError as exc:
             logger.warning("Invalid edit: %s", exc)
@@ -160,7 +179,8 @@ class PhotoDataModel(QAbstractTableModel):
             fields.update(CreateDate=fields[tag], ModifyDate=fields[tag])
         # 未连接写入器的独立模型保留本地编辑 / Standalone models edit locally.
         if not self.parent():
-            self.set_exif_data(photo.file_path, {**photo.exif_data, **fields})
+            local = {k.split(":")[-1]: v for k, v in fields.items()}
+            self.set_exif_data(photo.file_path, {**photo.exif_data, **local})
         else:
             photo.edits[col] = text
             self.dataChanged.emit(index, index)
@@ -179,8 +199,13 @@ class PhotoDataModel(QAbstractTableModel):
         "FocalLength",
         "FocalLengthIn35mmFormat",
         "ImageDescription",
-        "ImageDescription",
+        PLACE,
         "DateTimeOriginal",
+        ROLL,
+        FRAME,
+        "Coordinates",
+        ALTITUDE,
+        "UserComment",
     )
 
     def removeRows(self, row: int, count: int, parent: Index = ROOT_INDEX) -> bool:
@@ -220,7 +245,13 @@ class PhotoDataModel(QAbstractTableModel):
         if 5 <= col <= 11:
             value = getattr(photo, self.DERIVED[col - 5])
         else:
-            value = photo.exif_data.get(self.TAGS[col])
+            tag = self.TAGS[col]
+            if tag == "Coordinates":
+                value = photo.gps
+            elif tag == ALTITUDE:
+                value = photo.gps_altitude
+            else:
+                value = photo.exif_data.get(tag.split(":")[-1])
         if value is None or value == "":
             return "--" if display else ""
         text = str(value)
@@ -401,47 +432,29 @@ class PhotoDataModel(QAbstractTableModel):
 
         user_comment = str(exif_data.get("UserComment", "")) if exif_data else ""
 
-        # Prefer GPS coordinates when available (standardized DMS string)
-        gps_lat = exif_data.get("GPSLatitude") if exif_data else None
-        gps_lon = exif_data.get("GPSLongitude") if exif_data else None
-        gps_lat_ref = exif_data.get("GPSLatitudeRef") if exif_data else None
-        gps_lon_ref = exif_data.get("GPSLongitudeRef") if exif_data else None
-        gps_formatted = gps_utils.format_gps_pair(gps_lat, gps_lat_ref, gps_lon, gps_lon_ref)
-        if gps_formatted:
-            photo.location = gps_formatted
+        photo.gps = gps_utils.format_gps_pair(
+            exif_data.get("GPSLatitude"), exif_data.get("GPSLatitudeRef"),
+            exif_data.get("GPSLongitude"), exif_data.get("GPSLongitudeRef"),
+        )
+        try:
+            photo.gps_altitude = altitude(exif_data.get("GPSAltitude"), exif_data.get("GPSAltitudeRef"))
+        except ValueError:
+            photo.gps_altitude = None
+        photo.location = str(exif_data.get("Location") or "") or None
+        description = str(exif_data.get("ImageDescription") or "")
+        photo.film_stock = photo.film_stock or description or None
 
-        if "ImageDescription" in exif_data:
-            desc = str(exif_data["ImageDescription"])
-            # Keep description as fallback if GPS missing
-            if not photo.location and desc:
-                photo.location = desc
-
-            # If nothing else found, ImageDescription is likely the film stock in this workflow
-            # 如果没找到其他信息，ImageDescription 很有可能是这个流中的胶卷型号
-            photo.film_stock = photo.film_stock or desc
-
-        # Parse combined user comment patterns like "Film: X | Location: Y | note"
-        if user_comment:
-            parts = [p.strip() for p in user_comment.split("|") if p.strip()]
-            for part in parts:
-                if part.lower().startswith("film:"):
-                    photo.film_stock = part.split(":", 1)[1].strip() or photo.film_stock
-                elif part.lower().startswith("location:"):
-                    # Prefer explicit location from comment over description
-                    raw_loc = part.split(":", 1)[1].strip()
-                    # Improve: try to parse it as standard GPS string if it looks like one
-                    # 改进：如果看起来像 GPS 字符串，尝试将其解析为标准 GPS 字符串
-                    photo.location = gps_utils.parse_location_string(raw_loc) or raw_loc or photo.location
-            # Fallback: if nothing parsed, but comment exists, keep as film if it looks like a film name
-            if not photo.film_stock and any(
-                key in user_comment.lower() for key in ["kodak", "fuji", "ilford", "portra", "tri-x"]
-            ):
-                photo.film_stock = user_comment
-
-        # If still no location, keep any GPS fragments we have (compact)
-        if not photo.location and gps_lat and gps_lon:
-            fallback = gps_utils.format_gps_pair(gps_lat, gps_lat_ref, gps_lon, gps_lon_ref, strict=False)
-            photo.location = fallback or f"{gps_lat}, {gps_lon}"
+        # Legacy combined comments only fill missing values.
+        for part in user_comment.split("|"):
+            key, _, value = part.strip().partition(":")
+            if key.lower() == "film" and not photo.film_stock:
+                photo.film_stock = value.strip() or None
+            elif key.lower() == "location" and not photo.location:
+                photo.location = value.strip() or None
+        if not photo.film_stock and any(
+            key in user_comment.lower() for key in ["kodak", "fuji", "ilford", "portra", "tri-x"]
+        ):
+            photo.film_stock = user_comment
 
     def apply_metadata_sequentially(self, metadata_list: list[dict[str, Any]]) -> int:
         """

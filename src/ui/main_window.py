@@ -377,7 +377,9 @@ class MainWindow(QMainWindow):
         header.resizeSection(0, 150)  # File / 文件名
         header.resizeSection(10, 160) # Film Stock / 胶卷型号 (Fix truncation)
         header.resizeSection(11, 200) # Location / 位置
-        header.resizeSection(12, 140) # Date / 日期
+        header.resizeSection(12, 164)
+        for column, width in enumerate((170, 130, 270, 130, 240), start=13):
+            header.resizeSection(column, width)
         
         # For technical parameters, use a balanced medium width
         # 对于技术参数，使用均衡的适中宽度
@@ -555,13 +557,17 @@ class MainWindow(QMainWindow):
         self.info_film = QLabel("--")
         self.info_focal_native = QLabel("--")
         self.info_focal_35mm = QLabel("--")
+        self.extra_details = {
+            key: (QLabel(tr(key)), QLabel("--"))
+            for key in ("RollName", "FrameNumber", "Coordinates", "GPSAltitude", "Notes")
+        }
         self.info_location = QLabel("--")
         self.info_date = QLabel("--")
         self.info_status = QLabel("--")
         
         # High-end technical monospace style / 高端技术等宽字体样式
         value_style = f"color: {StyleManager.COLOR_TEXT_PRIMARY}; font-size: {StyleManager.FONT_SIZE_SMALL}; font-family: {StyleManager.FONT_FAMILY_MONO};"
-        for lbl in [self.info_file, self.info_camera_make, self.info_camera_model, self.info_lens_make, self.info_lens_model, self.info_film, self.info_focal_native, self.info_focal_35mm, self.info_location, self.info_date, self.info_status]:
+        for lbl in [self.info_file, self.info_camera_make, self.info_camera_model, self.info_lens_make, self.info_lens_model, self.info_film, self.info_focal_native, self.info_focal_35mm, self.info_location, self.info_date, self.info_status, *(v for _, v in self.extra_details.values())]:
             lbl.setStyleSheet(value_style)
             lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             lbl.setTextFormat(Qt.TextFormat.PlainText)
@@ -603,6 +609,8 @@ class MainWindow(QMainWindow):
         self.status_label = QLabel(tr("Status:"))
 
         add_row(self.file_label, self.info_file)
+        add_row(*self.extra_details["RollName"])
+        add_row(*self.extra_details["FrameNumber"])
         add_row(self.camera_make_label, self.info_camera_make)
         add_row(self.camera_model_label, self.info_camera_model)
         add_row(self.lens_make_label, self.info_lens_make)
@@ -611,6 +619,8 @@ class MainWindow(QMainWindow):
         add_row(self.focal_native_label, self.info_focal_native)
         add_row(self.focal_35mm_label, self.info_focal_35mm)
         add_row(self.location_label, self.info_location)
+        for key in ("Coordinates", "GPSAltitude", "Notes"):
+            add_row(*self.extra_details[key])
         add_row(self.date_label, self.info_date)
         add_row(self.status_label, self.info_status)
         
@@ -876,6 +886,8 @@ class MainWindow(QMainWindow):
             self.info_lens_model.setText("-")
             self.info_film.setText("-")
             self.info_location.setText("-")
+            for _, value in self.extra_details.values():
+                value.setText("-")
             self.info_date.setText("-")
             self.info_status.setText("-")
             self.info_aperture.setText("-")
@@ -904,11 +916,12 @@ class MainWindow(QMainWindow):
         self.info_focal_native.setText(format_focal(photo.focal_length or exif.get("FocalLength", "--")))
         self.info_focal_35mm.setText(format_focal(photo.focal_length_35mm or exif.get("FocalLengthIn35mmFormat", "--")))
         
-        # Prefer cached location; else try GPS; else description
-        gps_lat = exif.get("GPSLatitude")
-        gps_lon = exif.get("GPSLongitude")
-        gps_str = f"{gps_lat}, {gps_lon}" if gps_lat and gps_lon else None
-        self.info_location.setText(photo.location or gps_str or exif.get("ImageDescription", "--"))
+        self.info_location.setText(photo.location or "--")
+        for key, value in (
+            ("RollName", exif.get("TapeName")), ("FrameNumber", exif.get("ImageNumber")),
+            ("Coordinates", photo.gps), ("GPSAltitude", photo.gps_altitude), ("Notes", exif.get("UserComment")),
+        ):
+            self.extra_details[key][1].setText("--" if value is None else str(value))
         raw_date = exif.get("DateTimeOriginal", "--") if photo.exif_data else "--"
         self.info_date.setText(self._format_date_for_ui(raw_date))
         
@@ -1138,6 +1151,8 @@ class MainWindow(QMainWindow):
         self.lens_model_label.setText(tr("Lens Model:"))
         self.film_label.setText(tr("Film Stock:"))
         self.location_label.setText(tr("Location:"))
+        for key, (label, _) in self.extra_details.items():
+            label.setText(tr(key))
         self.date_label.setText(tr("Date:"))
         self.status_label.setText(tr("Status:"))
         self.focal_native_label.setText(tr("Focal Length:"))

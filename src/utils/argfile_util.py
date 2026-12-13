@@ -7,6 +7,12 @@ import tempfile
 from pathlib import Path
 
 
+def validate_tag(tag):
+    """Permit ExifTool group names including namespaced XMP tags."""
+    if not re.fullmatch(r"(?:[A-Za-z][A-Za-z0-9_-]*:)*[A-Za-z][A-Za-z0-9_]*", tag):
+        raise ValueError("Invalid metadata tag")
+
+
 def safe_path(path):
     """拒绝行分隔符 / Never allow a path to introduce an argument."""
     path = os.path.abspath(path)
@@ -48,8 +54,7 @@ class ArgfileManager:
             yield "filename=utf8"
             yield "-E"
             for tag, value in task["exif_data"].items():
-                if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_:]*", tag):
-                    raise ValueError("Invalid metadata tag")
+                validate_tag(tag)
                 if value is None:
                     continue
                 text = html.escape(str(value), quote=False)

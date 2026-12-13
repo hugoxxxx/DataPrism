@@ -1,31 +1,49 @@
 {
   "dataprism_version": 1,
+  "roll_name": "2026-10-01 上海街拍",
   "defaults": {
     "Make": "Nikon",
     "Model": "FM2",
-    "LensMake": "Nikon",
-    "LensModel": "Nikkor 50mm f/1.8",
-    "FocalLength": 50,
-    "FocalLengthIn35mmFormat": 50,
     "Film": "Kodak Portra 400",
     "ISO": 400
   },
+  "lenses": {
+    "normal": {
+      "LensMake": "Nikon",
+      "LensModel": "Nikkor 50mm f/1.8",
+      "FocalLength": 50,
+      "FocalLengthIn35mmFormat": 50
+    },
+    "wide": {
+      "LensMake": "Nikon",
+      "LensModel": "Nikkor 35mm f/2",
+      "FocalLength": 35,
+      "FocalLengthIn35mmFormat": 35
+    }
+  },
   "frames": [
     {
+      "frame_number": 1,
+      "lens_id": "normal",
       "DateTimeOriginal": "2026-10-01 09:30:00",
       "FNumber": 2.8,
       "ExposureTime": "1/125",
-      "GPSLatitude": null,
-      "GPSLongitude": null,
-      "Notes": null
+      "Location": "上海市黄浦区外滩",
+      "GPSLatitude": 31.24,
+      "GPSLongitude": 121.49,
+      "GPSAltitude": 8.5,
+      "Notes": "清晨，阴天"
     },
     {
-      "DateTimeOriginal": "2026-10-01 09:32:00",
+      "frame_number": 2,
+      "lens_id": "wide",
+      "DateTimeOriginal": "2026-10-01 11:20:00",
       "FNumber": 5.6,
       "ExposureTime": "1/250",
-      "LensModel": "Nikkor 35mm f/2",
-      "FocalLength": 35,
-      "FocalLengthIn35mmFormat": 35,
+      "Location": "上海市徐汇区武康大楼",
+      "GPSLatitude": null,
+      "GPSLongitude": null,
+      "GPSAltitude": null,
       "Notes": null
     }
   ]

@@ -1,7 +1,6 @@
 """ExifTool worker / 逐文件核对的读写任务。"""
 
 import json
-import re
 import subprocess
 import weakref
 from uuid import uuid4
@@ -10,8 +9,9 @@ from PySide6.QtCore import QObject, Signal
 
 from src.core.config import get_config
 from src.core.exif_pool import ExifPool
+from src.core.roll_metadata import ROLL_TAGS
 from src.core.write_verifier import path_key, verify
-from src.utils.argfile_util import ArgfileManager, safe_path
+from src.utils.argfile_util import ArgfileManager, safe_path, validate_tag
 from src.utils.i18n import tr
 from src.utils.logger import get_logger
 from src.utils.resource_mgr import get_exiftool_path
@@ -29,9 +29,8 @@ def read_lines(paths, fields=(), full=False):
     args = ["-json", "-charset", "filename=utf8"]
     if not full:
         args.append("-n")
-        for tag in dict.fromkeys([*DISPLAY_TAGS, *fields]):
-            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_:]*", tag):
-                raise ValueError("Invalid metadata tag")
+        for tag in dict.fromkeys([*DISPLAY_TAGS, *ROLL_TAGS, *fields]):
+            validate_tag(tag)
             args.append("-" + tag)
     return args + [safe_path(p) for p in paths]
 

@@ -880,7 +880,8 @@ def test_template_export_import_and_write(qtbot, photo, monkeypatch, tmp_path):
     w.import_metadata()
     assert len(captured) == 2 and not w._jobs
     fields = [Editor._build_exif_dict(None, e) for e in captured]
-    assert all("UserComment" not in row and "GPSLatitude" not in row for row in fields)
+    assert fields[0]["UserComment"] == "清晨，阴天" and "GPSLatitude" in fields[0]
+    assert "UserComment" not in fields[1] and "GPSLatitude" not in fields[1]
     assert batch(*zip(files, fields))["success"] == 2
     assert tag(files[0], 272) == "FM2" and tag(files[1], 270) == "Kodak Portra 400"
 
@@ -929,3 +930,109 @@ def test_tsv_and_single_json(tmp_path):
     f.write_text('{"camera_make":"Nikon","lens_make":"Zeiss","Model":"FM2"}')
     row = MetadataParser().parse_file(str(f))[0]
     assert row.camera_make == "Nikon" and row.lens_make == "Zeiss" and not row.lens_model
+
+
+def test_roll_roundtrip_and_independent_fields(photo):
+    from src.core.roll_metadata import FRAME, PLACE, ROLL
+    from src.utils.argfile_util import validate_tag
+
+    f = photo("roll_00.jpg")
+    entry = MetadataEntry(roll_name="上海卷", frame_number=0, film_stock="Gold", notes="街景",
+                          location="外滩", gps="0, -120.5", gps_altitude=-8.5)
+    fields = Editor._build_exif_dict(None, entry)
+    assert fields[FRAME] == "0" and fields[ROLL] == "上海卷"
+    assert batch((f, fields))["success"] == 1
+    result = batch((f, {PLACE: "浦东"}))
+    assert result["success"] == 1
+    data = result["results"][0]["metadata"]
+    assert (data["TapeName"], data["ImageNumber"], data["Location"]) == ("上海卷", 0, "浦东")
+    assert (data["ImageDescription"], data["UserComment"]) == ("Gold", "街景")
+    assert data["GPSAltitudeRef"] == 1 and data["GPSLatitude"] == 0
+    m = model(f)
+    m.set_exif_data(f, data)
+    assert m.photos[0].gps_altitude == -8.5 and "W" in m.photos[0].gps
+    assert m.data(m.index(0, 14)) == "0"
+    assert m.setData(m.index(0, 11), "上海")
+    assert m.photos[0].film_stock == "Gold" and m.photos[0].location == "上海"
+    assert m.setData(m.index(0, 16), "0") and m.photos[0].gps_altitude == 0
+    for tag_name in ["-execute", "XMP:Tag\n-execute", "XMP:Tag=value", "XMP:bad-tag"]:
+        with pytest.raises(ValueError):
+            validate_tag(tag_name)
+
+
+def test_frame_matching_and_preview(photo, qtbot, monkeypatch):
+    from src.core.roll_metadata import FRAME
+
+    files = [photo(f"R001_{i:02}.jpg") for i in (0, 1, 3)]
+    rows = [MetadataEntry(frame_number=i, camera_model=f"Body{i}") for i in (3, 2, 1, 0)]
+    dialog = Editor(model(*files).photos, rows)
+    qtbot.addWidget(dialog)
+    assert dialog.pairs == {0: 3, 1: 2, 2: 0}
+    dialog.load_photo(2)
+    assert dialog.edit_frame.text() == "3" and dialog.edit_model.text() == "Body3"
+    dialog.load_metadata(1)
+    assert dialog.current_index == -1
+    dialog.reverse_photo_order()
+    assert dialog.pairs == {0: 0, 1: 2, 2: 3}
+    dialog.offset_spin.setValue(1)
+    assert dialog.pairs == {1: 1, 2: 2}
+    dialog.offset_spin.setValue(0)
+    dialog.match_mode.setCurrentIndex(dialog.match_mode.findData("order"))
+    assert dialog.pairs == {0: 0, 1: 1, 2: 2}
+    dialog.match_mode.setCurrentIndex(dialog.match_mode.findData("frame"))
+    out = []
+    dialog.requests_write.connect(out.extend)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.Yes)
+    dialog.on_write_metadata()
+    assert [(t["file_path"], t["exif_data"][FRAME]) for t in out] == [
+        (files[2], "3"), (files[1], "1"), (files[0], "0")]
+    QThreadPool.globalInstance().waitForDone()
+
+
+def test_frame_ambiguity():
+    from src.core.roll_metadata import match_frames
+
+    photos = model("A01.jpg", "B01.jpg").photos
+    with pytest.raises(ValueError):
+        match_frames(photos, [MetadataEntry(frame_number=1)], "auto", 0)
+    for number in (1, None):
+        with pytest.raises(ValueError):
+            match_frames(photos, [MetadataEntry(frame_number=1), MetadataEntry(frame_number=number)], "frame", 0)
+    assert match_frames(photos, [MetadataEntry(frame_number=5)], "auto", 0)[0] == {}
+
+
+@pytest.mark.parametrize("bad", [{"frame_number": 0}, {"frame_number": -1}, {"frame_number": 1.2},
+                                 {"lens_id": "absent"}, {"GPSAltitude": "nan"}])
+def test_roll_validation(tmp_path, bad):
+    f = tmp_path / "test.json"
+    f.write_text(json.dumps({"dataprism_version": 1, "frames": [{"frame_number": 0}, bad]}))
+    with pytest.raises(ValueError, match=r"frames\[1\]"):
+        MetadataParser().parse_file(str(f))
+
+
+def test_lens_lookup_and_override(tmp_path):
+    f = tmp_path / "test.json"
+    f.write_text(json.dumps({"dataprism_version": 1,
+        "defaults": {"LensMake": "Old", "LensModel": "Old lens", "FocalLength": 50},
+        "lenses": {"wide": {"LensModel": "Zoom", "FocalLength": 24}},
+        "frames": [{"lens_id": "wide", "FocalLength": 28}, {"LensModel": "Prime"}]}))
+    a, b = MetadataParser().parse_file(str(f))
+    assert a.lens_make is None and a.lens_model == "Zoom" and a.focal_length == "28mm"
+    assert b.lens_model == "Prime" and b.focal_length == "50mm"
+
+
+def test_roll_examples_agree():
+    from src.utils.resource_mgr import get_resource_path
+
+    root = Path(get_resource_path("src/resources/DataPrism-template.json")).parents[2]
+    examples = root / "docs/import-examples"
+    headers, rows = CSVParser(str(examples / "frames.tsv")).parse()
+    mapping = {key: Editor._smart_match_header(None, key) for key in headers}
+    table = CSVConverter.convert_rows(rows, {"fields": mapping, "gps_refs": {}}, [])
+    parser = MetadataParser()
+    expected = parser.parse_file(str(root / "src/resources/DataPrism-template.json"))
+    lines = parser.parse_file(str(examples / "frames.jsonl"))
+    def fields(entries):
+        return [Editor._build_exif_dict(None, entry) for entry in entries]
+    direct = parser.parse_file(str(examples / "frames.tsv"))
+    assert fields(expected) == fields(table) == fields(lines) == fields(direct)
