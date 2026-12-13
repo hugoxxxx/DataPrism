@@ -30,7 +30,6 @@ class BorderlessDelegate(QStyledItemDelegate):
         Custom paint with proper selection background.
         自定义绘制，带有适当的选中背景。
         """
-        from src.ui.style_manager import StyleManager
         painter.save()
         
         # Enable text anti-aliasing for crisp font rendering
@@ -55,26 +54,10 @@ class BorderlessDelegate(QStyledItemDelegate):
         # Fill the cell background / 填充单元格背景
         painter.fillRect(option.rect, bg_color)
         
-        # Set font for text rendering / 设置文本渲染字体
-        # Use coordinated font from StyleManager / 使用 StyleManager 中的协调字体
-        from PySide6.QtGui import QFont
-        
-        # Get font name and size from theme
-        font_family = StyleManager.t("family_main").strip('"')
-        
-        # USE PIXEL SIZE! Stylesheet uses pixels, delegate must match exactly.
-        # 使用像素单位！样式表使用像素，代理类必须完全匹配。
-        try:
-            font_size_str = StyleManager.t("size_tiny").replace('px', '')
-            font_size = int(font_size_str)
-        except (TypeError, ValueError):
-            font_size = 11
-        
-        font = QFont(font_family)
-        font.setPixelSize(font_size)
-        font.setWeight(QFont.Weight.Normal)
-        painter.setFont(font)
-        
+        if is_selected and index.column() == 0:
+            painter.fillRect(option.rect.x(), option.rect.y(), 3, option.rect.height(), self.accent)
+        painter.setFont(option.font)
+
         # Draw text / 绘制文字
         painter.setPen(text_color)
         text_rect = option.rect.adjusted(10, 0, -10, 0)  # 进一步减小内边距 / Further reduce padding
@@ -85,12 +68,12 @@ class BorderlessDelegate(QStyledItemDelegate):
         painter.drawText(
             text_rect,
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            str(display_text)
+            painter.fontMetrics().elidedText(str(display_text), Qt.TextElideMode.ElideRight, text_rect.width())
         )
         
         painter.restore()
     
     def sizeHint(self, option, index):
         size = super().sizeHint(option, index)
-        size.setHeight(52)
+        size.setHeight(40)
         return size

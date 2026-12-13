@@ -5,6 +5,8 @@ Settings Dialog for DataPrism
 DataPrism 设置对话框
 """
 
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -24,6 +26,7 @@ from PySide6.QtWidgets import (
 from src.core.config import get_config
 from src.ui.style_manager import StyleManager
 from src.utils.i18n import tr
+from src.utils.resource_mgr import get_resource_path
 
 
 class SettingsDialog(QDialog):
@@ -52,12 +55,13 @@ class SettingsDialog(QDialog):
 
         # Style constants / 样式常量
         accent_color = StyleManager.c('accent')
-        label_style = f"color: {StyleManager.c('text_secondary')}; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;"
-        hint_style = f"color: {StyleManager.c('text_secondary')}; font-size: 11px; margin-top: 2px;"
-        group_header_style = f"color: {accent_color}; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;"
+        label_style = f"color: {StyleManager.c('text_secondary')}; font-size: 12px; font-weight: 700;  letter-spacing: 0.5px;"
+        hint_style = f"color: {StyleManager.c('text_secondary')}; font-size: 12px; margin-top: 2px;"
+        group_header_style = f"color: {accent_color}; font-size: 15px; font-weight: 600;  letter-spacing: 1px; margin-bottom: 10px;"
         input_style = StyleManager.get_input_style()
         
         # Custom CheckBox style
+        check_icon = Path(get_resource_path("src/resources/check.svg")).as_posix()
         checkbox_style = f"""
             QCheckBox {{
                 color: {StyleManager.c('text_primary')};
@@ -65,17 +69,18 @@ class SettingsDialog(QDialog):
                 spacing: 12px;
             }}
             QCheckBox::indicator {{
-                width: 18px;
-                height: 18px;
-                border: 2px solid {StyleManager.c('border')};
+                width: 17px;
+                height: 17px;
+                border: 1px solid #697380;
                 border-radius: 4px;
-                background-color: #0c0c0e;
-            }}
-            QCheckBox::indicator:hover {{
-                border-color: {accent_color};
+                background-color: {StyleManager.c("bg_card")};
             }}
             QCheckBox::indicator:checked {{
+                image: url("{check_icon}");
                 background-color: {accent_color};
+                border-color: {accent_color};
+            }}
+            QCheckBox::indicator:hover {{
                 border-color: {accent_color};
             }}
         """
@@ -100,7 +105,7 @@ class SettingsDialog(QDialog):
                 browse_btn.setFixedHeight(34)
                 browse_style = StyleManager.get_button_style(tier='primary').replace(
                     "padding: 10px 18px;", 
-                    "padding: 0; font-size: 11px; font-weight: 700;"
+                    "padding: 0; font-size: 12px; font-weight: 700;"
                 )
                 browse_btn.setStyleSheet(browse_style)
                 browse_btn.clicked.connect(self.browse_exiftool)
@@ -147,7 +152,8 @@ class SettingsDialog(QDialog):
         # Log Level
         self.log_level_combo = QComboBox()
         self.log_level_combo.setMinimumHeight(34)
-        self.log_level_combo.addItems(["DEBUG", "INFO", "WARNING", "ERROR"])
+        for level in ("DEBUG", "INFO", "WARNING", "ERROR"):
+            self.log_level_combo.addItem(tr(level), level)
         self.log_level_combo.setStyleSheet(input_style)
         left_form.addRow(*create_form_row("Log Level", self.log_level_combo, "Detail level of log records"))
 
@@ -200,7 +206,7 @@ class SettingsDialog(QDialog):
         
         self.portable_mode_check = QCheckBox(tr("Portable Mode"))
         self.portable_mode_check.setStyleSheet(checkbox_style)
-        right_form.addRow(*create_form_row("", self.portable_mode_check, tr("Store config/history locally next to EXE")))
+        right_form.addRow(*create_form_row("", self.portable_mode_check, "Store config/history locally next to EXE"))
 
         right_vbox.addLayout(right_form)
         right_vbox.addStretch()
@@ -233,12 +239,12 @@ class SettingsDialog(QDialog):
         btn_layout.addWidget(self.save_btn)
         
         main_layout.addLayout(btn_layout)
-        self.setStyleSheet(f"background-color: {StyleManager.c('bg_main')};")
+        self.setStyleSheet(StyleManager.get_main_style())
 
     def browse_exiftool(self):
         """Browse for ExifTool executable / 浏览 ExifTool 可执行程序"""
         file_path, _ = QFileDialog.getOpenFileName(
-            self, tr("ExifTool Path"), "", "Executable (*.exe);;All Files (*)"
+            self, tr("ExifTool Path"), "", tr("Executable (*.exe);;All Files (*)")
         )
         if file_path:
             self.exiftool_path_edit.setText(file_path)
@@ -256,7 +262,7 @@ class SettingsDialog(QDialog):
         self.log_backups_spin.setValue(self.config.get('log_backup_count', 5))
         
         level = self.config.get('log_level', 'INFO')
-        index = self.log_level_combo.findText(level)
+        index = self.log_level_combo.findData(level)
         if index >= 0:
             self.log_level_combo.setCurrentIndex(index)
         
@@ -271,14 +277,14 @@ class SettingsDialog(QDialog):
 
         self.config.set('log_max_size_mb', self.log_size_spin.value(), save_immediately=False)
         self.config.set('log_backup_count', self.log_backups_spin.value(), save_immediately=False)
-        self.config.set('log_level', self.log_level_combo.currentText(), save_immediately=False)
+        self.config.set('log_level', self.log_level_combo.currentData(), save_immediately=False)
         try:
             self.config.set("portable_mode", self.portable_mode_check.isChecked(), False)
             if not self.config.save():
                 raise OSError(self.config.config_file)
         except OSError as exc:
             from PySide6.QtWidgets import QMessageBox
-            QMessageBox.warning(self, tr("Settings"), f"保存失败 / Save failed: {exc}")
+            QMessageBox.warning(self, tr("Settings"), tr("Save failed: {error}", error=exc))
             return
         self.config.configure_logging()
         self.accept()

@@ -5,6 +5,8 @@ import os
 import re
 from fractions import Fraction
 
+from src.utils.i18n import tr
+
 
 def path_key(path):
     """归一化路径 / Match platform path conventions."""
@@ -50,7 +52,7 @@ def verify(tasks, stderr, data):
     outcomes = []
     for i, task in enumerate(tasks):
         path = task["file_path"]
-        code, note = messages.get(i, (None, "未确认 / No completion marker"))
+        code, note = messages.get(i, (None, tr("No completion marker")))
         entry = data.get(path, {})
         wrong = [k for k, v in task["exif_data"].items() if v is not None and not matches(k, v, entry.get(k))]
         if code is None or (not entry and code == 0):
@@ -59,7 +61,7 @@ def verify(tasks, stderr, data):
             status = "error"
         elif wrong:
             status = "partial"
-            note += " 未验证 / Mismatch: " + ", ".join(wrong)
+            note += " " + tr("Mismatch: {tags}", tags=", ".join(wrong))
         else:
             status = "success"
         outcomes.append(dict(file=path, status=status, message=note, metadata=entry or None))

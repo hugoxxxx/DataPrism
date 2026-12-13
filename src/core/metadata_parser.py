@@ -15,6 +15,7 @@ from typing import Any
 
 from src.core.csv_parser import CSVParser
 from src.utils import gps_utils
+from src.utils.i18n import tr
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +72,7 @@ class MetadataParser:
         elif file_ext == '.txt':
             return self._parse_txt(file_path)
         else:
-            raise ValueError(f"Unsupported format: {file_ext}")
+            raise ValueError(tr("Unsupported format: {ext}", ext=file_ext))
     
     def _parse_json(self, file_path: str) -> list[MetadataEntry]:
         """
@@ -127,9 +128,9 @@ class MetadataParser:
                         logger.info("[DEBUG] Auto-detected metadata array via deep probe")
 
                 if not entries_data:
-                    raise ValueError("Unknown JSON structure: Could not find metadata list")
+                    raise ValueError(tr("Unknown JSON structure: Could not find metadata list"))
             else:
-                raise ValueError("JSON must be array or object")
+                raise ValueError(tr("JSON must be array or object"))
             
             # Parse entries / 解析条目
             logger.info(f"[DEBUG] Starting to parse {len(entries_data)} entries...")
@@ -154,7 +155,7 @@ class MetadataParser:
         parser = CSVParser(file_path)
         _, rows = parser.parse()
         if parser.issues:
-            raise ValueError(f"列数不符 / Unexpected field count: {parser.issues[:10]}")
+            raise ValueError(tr("Unexpected field count: {rows}", rows=parser.issues[:10]))
         self.entries = [self._parse_csv_row(row) for row in rows]
         return self.entries
 
@@ -470,7 +471,7 @@ class MetadataParser:
         if gps_lat is not None and gps_lon is not None:
             formatted = gps_utils.format_gps_pair(gps_lat, gps_lat_ref, gps_lon, gps_lon_ref)
             if not formatted:
-                raise ValueError('无效坐标 / Invalid GPS coordinates')
+                raise ValueError(tr("Invalid GPS coordinates"))
             metadata.location = formatted
         if not metadata.location:
             # Fallback: first available location-like field

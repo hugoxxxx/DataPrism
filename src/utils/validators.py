@@ -7,6 +7,8 @@ Input validators for metadata fields
 
 import re
 
+from src.utils.i18n import tr
+
 
 class MetadataValidator:
     """
@@ -29,7 +31,7 @@ class MetadataValidator:
             ValueError: If value is invalid / 如果值无效
         """
         if not value or not str(value).strip():
-            raise ValueError("光圈值不能为空 / Aperture value cannot be empty")
+            raise ValueError(tr("Aperture value cannot be empty"))
         
         # Remove common prefixes / 移除常见前缀
         cleaned = str(value).strip().upper().replace('F/', '').replace('F', '').strip()
@@ -37,10 +39,10 @@ class MetadataValidator:
         try:
             f_num = float(cleaned)
             if not 0.5 <= f_num <= 64:
-                raise ValueError(f"光圈值超出合理范围 (0.5-64): {value}")
+                raise ValueError(tr("Aperture must be between 0.5 and 64: {value}", value=value))
             return str(f_num)
         except ValueError:
-            raise ValueError(f"无效的光圈值 / Invalid aperture value: {value}")
+            raise ValueError(tr("Invalid aperture value: {value}", value=value))
     
     @staticmethod
     def validate_shutter_speed(value: str) -> str:
@@ -57,14 +59,14 @@ class MetadataValidator:
             ValueError: If value is invalid / 如果值无效
         """
         if not value or not str(value).strip():
-            raise ValueError("快门速度不能为空 / Shutter speed cannot be empty")
+            raise ValueError(tr("Shutter speed cannot be empty"))
         
         cleaned = str(value).strip().rstrip('s').rstrip('S').strip()
         
         # Support formats: "1/125", "2", "0.5" / 支持格式
         pattern = r'^(\d+/\d+|\d+\.?\d*)$'
         if not re.match(pattern, cleaned):
-            raise ValueError(f"无效的快门速度格式 / Invalid shutter speed format: {value}")
+            raise ValueError(tr("Invalid shutter speed format: {value}", value=value))
         
         # Validate fraction / 验证分数
         if '/' in cleaned:
@@ -72,12 +74,12 @@ class MetadataValidator:
             numerator = int(parts[0])
             denominator = int(parts[1])
             if denominator == 0:
-                raise ValueError("快门速度分母不能为0 / Shutter speed denominator cannot be 0")
+                raise ValueError(tr("Shutter speed denominator cannot be 0"))
             if numerator < 1 or denominator < 1:
-                raise ValueError(f"无效的快门速度 / Invalid shutter speed: {value}")
+                raise ValueError(tr("Invalid shutter speed: {value}", value=value))
         
         if "/" not in cleaned and float(cleaned) <= 0:
-            raise ValueError(value)
+            raise ValueError(tr("Invalid shutter speed: {value}", value=value))
         return cleaned
     
     @staticmethod
@@ -95,16 +97,16 @@ class MetadataValidator:
             ValueError: If value is invalid / 如果值无效
         """
         if not value or not str(value).strip():
-            raise ValueError("ISO 值不能为空 / ISO value cannot be empty")
+            raise ValueError(tr("ISO value cannot be empty"))
         
         try:
             iso = int(str(value).strip())
             if iso < 1 or iso > 409600:
-                raise ValueError(f"ISO 值超出合理范围 (1-409600): {value}")
+                raise ValueError(tr("ISO must be between 1 and 409600: {value}", value=value))
             return iso
         except ValueError as e:
             if "invalid literal" in str(e):
-                raise ValueError(f"无效的 ISO 值 / Invalid ISO value: {value}")
+                raise ValueError(tr("Invalid ISO value: {value}", value=value))
             raise
     
     @staticmethod
@@ -122,7 +124,7 @@ class MetadataValidator:
             ValueError: If value is invalid / 如果值无效
         """
         if not value or not str(value).strip():
-            raise ValueError("焦距不能为空 / Focal length cannot be empty")
+            raise ValueError(tr("Focal length cannot be empty"))
         
         # Remove 'mm' suffix / 移除 'mm' 后缀
         cleaned = str(value).strip().lower().replace('mm', '').strip()
@@ -130,10 +132,10 @@ class MetadataValidator:
         try:
             focal = float(cleaned)
             if not 1 <= focal <= 2000:
-                raise ValueError(f"焦距超出合理范围 (1-2000mm): {value}")
+                raise ValueError(tr("Focal length must be between 1 and 2000 mm: {value}", value=value))
             return f"{str(focal).removesuffix('.0')} mm"  # Format as "80 mm" for both internal and display / 为内部存储和显示格式化为 "80 mm"
         except ValueError:
-            raise ValueError(f"无效的焦距值 / Invalid focal length: {value}")
+            raise ValueError(tr("Invalid focal length: {value}", value=value))
     
     @staticmethod
     def validate_datetime(value: str) -> str:
@@ -159,12 +161,15 @@ class MetadataValidator:
             
         pattern = r'^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$'
         if not re.match(pattern, norm):
-            raise ValueError(f"无效的日期时间格式，请使用 YYYY-MM-DD HH:MM:SS / Invalid datetime format: {value}")
+            raise ValueError(tr("Invalid datetime format: {value}", value=value))
         
         from datetime import datetime
-        date = datetime.strptime(norm, "%Y:%m:%d %H:%M:%S")
+        try:
+            date = datetime.strptime(norm, "%Y:%m:%d %H:%M:%S")
+        except ValueError as exc:
+            raise ValueError(tr("Invalid datetime format: {value}", value=value)) from exc
         if not 1900 <= date.year <= 2100:
-            raise ValueError(value)
+            raise ValueError(tr("Invalid datetime format: {value}", value=value))
         return norm
 
     @staticmethod
@@ -182,18 +187,18 @@ class MetadataValidator:
             ValueError: If value is invalid / 如果值无效
         """
         if not value or not str(value).strip():
-            raise ValueError("相机型号不能为空 / Camera model cannot be empty")
+            raise ValueError(tr("Camera model cannot be empty"))
         
         cleaned = str(value).strip()
         
         # Check for reasonable length / 检查合理长度
         if len(cleaned) > 100:
-            raise ValueError("相机型号过长 (最多100字符) / Camera model too long (max 100 chars)")
+            raise ValueError(tr("Camera model too long (max 100 chars)"))
         
         # Check for invalid characters (standard OS filename restricted characters minus / and | for gear names)
         # 检查无效字符（标准的系统文件名限制字符，移除 / 和 | 以支持器材型号）
         if re.search(r'[<>:"\\?*]', cleaned):
-            raise ValueError("相机型号包含非法字符 / Camera model contains invalid characters")
+            raise ValueError(tr("Camera model contains invalid characters"))
         
         return cleaned
     
@@ -212,18 +217,18 @@ class MetadataValidator:
             ValueError: If value is invalid / 如果值无效
         """
         if not value or not str(value).strip():
-            raise ValueError("镜头型号不能为空 / Lens model cannot be empty")
+            raise ValueError(tr("Lens model cannot be empty"))
         
         cleaned = str(value).strip()
         
         # Check for reasonable length / 检查合理长度
         if len(cleaned) > 150:
-            raise ValueError("镜头型号过长 (最多150字符) / Lens model too long (max 150 chars)")
+            raise ValueError(tr("Lens model too long (max 150 chars)"))
         
         # Check for invalid characters (standard OS filename restricted characters minus / and | for gear names)
         # 检查无效字符（标准的系统文件名限制字符，移除 / 和 | 以支持器材型号）
         if re.search(r'[<>:"\\?*]', cleaned):
-            raise ValueError("镜头型号包含非法字符 / Lens model contains invalid characters")
+            raise ValueError(tr("Lens model contains invalid characters"))
         
         return cleaned
 

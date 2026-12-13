@@ -79,7 +79,9 @@ class MetadataEditorDialog(QDialog):
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
             
-        self.setMinimumSize(1250, 800)
+        self.setMinimumSize(920, 600)
+        area = self.screen().availableGeometry()
+        self.resize(min(1220, area.width() - 32), min(760, area.height() - 64))
         
         self._current_metadata_idx = None
         
@@ -102,7 +104,7 @@ class MetadataEditorDialog(QDialog):
         
         self.title_label = QLabel(tr("Metadata Studio"))
         self.title_label.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 16, QFont.Weight.Bold))
-        self.title_label.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_PRIMARY};")
+        self.title_label.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_PRIMARY}; font-size: 17px; font-weight: 600;")
         tool_layout.addWidget(self.title_label)
         tool_layout.addStretch()
         
@@ -124,14 +126,14 @@ class MetadataEditorDialog(QDialog):
         
         # --- Mapping Pane (Hidden by default) ---
         self.mapping_pane = QWidget(content_widget)
-        self.mapping_pane.setFixedWidth(320)
+        self.mapping_pane.setFixedWidth(256)
         self.mapping_pane.setVisible(False)
         map_vbox = QVBoxLayout(self.mapping_pane)
         map_vbox.setContentsMargins(0, 0, 0, 0)
         
         map_title = QLabel(tr("Correlate Data"))
         map_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Weight.Bold))
-        map_title.setStyleSheet(f"color: {StyleManager.COLOR_ACCENT}; text-transform: uppercase; margin-bottom: 5px;")
+        map_title.setStyleSheet(f"color: {StyleManager.COLOR_ACCENT};  margin-bottom: 5px;")
         map_vbox.addWidget(map_title)
         
         map_scroll = QScrollArea(self.mapping_pane)
@@ -140,9 +142,11 @@ class MetadataEditorDialog(QDialog):
         map_scroll.setStyleSheet("background: transparent;")
         
         scroll_content = QWidget()
-        scroll_content.setStyleSheet(f"background-color: {StyleManager.COLOR_BG_CARD}; border: 1px solid {StyleManager.COLOR_BORDER}; border-radius: 8px;")
+        scroll_content.setObjectName("Card")
+        scroll_content.setStyleSheet(StyleManager.get_card_style())
         self.map_form = QFormLayout(scroll_content)
-        self.map_form.setSpacing(12)
+        self.map_form.setSpacing(6)
+        self.map_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         
         self.exif_fields = [
             (tr("Ignore"), "IGNORE"),
@@ -165,6 +169,7 @@ class MetadataEditorDialog(QDialog):
         if self.raw_headers:
             for col in self.raw_headers:
                 f_combo = QComboBox()
+                f_combo.setStyleSheet(StyleManager.get_input_style())
                 for label, key in self.exif_fields:
                     f_combo.addItem(label, key)
                 
@@ -177,7 +182,8 @@ class MetadataEditorDialog(QDialog):
                 f_combo.currentIndexChanged.connect(self.on_mapping_changed)
                 
                 g_combo = QComboBox()
-                g_combo.setFixedWidth(80)
+                g_combo.setStyleSheet(StyleManager.get_input_style())
+                g_combo.setFixedWidth(58)
                 g_combo.hide()
                 if suggested_key == "GPSLatitude":
                     g_combo.addItems(["N", "S"])
@@ -195,7 +201,9 @@ class MetadataEditorDialog(QDialog):
                 row_h.addWidget(f_combo)
                 row_h.addWidget(g_combo)
                 
-                lbl = QLabel(f"{col}:")
+                lbl = QLabel(str(col))
+                lbl.setTextFormat(Qt.TextFormat.PlainText)
+                lbl.setWordWrap(True)
                 lbl.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_PRIMARY};")
                 self.map_form.addRow(lbl, row_w)
                 
@@ -308,27 +316,27 @@ class MetadataEditorDialog(QDialog):
         scroll_content.setObjectName("ScrollContent")
         scroll_content.setStyleSheet("background: transparent;")
         scroll_vbox = QVBoxLayout(scroll_content)
-        scroll_vbox.setContentsMargins(10, 20, 10, 20)
-        scroll_vbox.setSpacing(20)
+        scroll_vbox.setContentsMargins(10, 8, 10, 12)
+        scroll_vbox.setSpacing(12)
         
         def add_section(title, parent):
             sect = QWidget(parent)
             sect_layout = QVBoxLayout(sect)
-            sect_layout.setContentsMargins(0, 10, 0, 10)
+            sect_layout.setContentsMargins(0, 4, 0, 4)
             
             lbl = QLabel(title, sect)
             lbl.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 9, QFont.Weight.Bold))
             # 提高分类标题亮度
-            lbl.setStyleSheet(f"color: {StyleManager.COLOR_ACCENT}; text-transform: uppercase; letter-spacing: 1px;")
+            lbl.setStyleSheet(f"color: {StyleManager.COLOR_ACCENT};  letter-spacing: 1px;")
             sect_layout.addWidget(lbl)
             
             line = QFrame(sect)
-            line.setFrameShape(QFrame.Shape.HLine)
+            line.setFixedHeight(1)
             line.setStyleSheet(f"background-color: {StyleManager.COLOR_BORDER}; max-height: 1px;")
             sect_layout.addWidget(line)
             
             f = QFormLayout()
-            f.setSpacing(12)
+            f.setSpacing(8)
             sect_layout.addLayout(f)
             return sect, f
 
@@ -388,12 +396,14 @@ class MetadataEditorDialog(QDialog):
         off_lbl.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY};")
         self.offset_spin = QSpinBox(off_cont)
         self.offset_spin.setRange(-20, 20)
+        self.offset_spin.setStyleSheet(StyleManager.get_input_style())
         self.offset_spin.valueChanged.connect(self.on_offset_changed)
         self.warning_label = QLabel(off_cont)
-        self.warning_label.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY}; font-size: 11px;")
+        self.warning_label.setWordWrap(True)
+        self.warning_label.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY}; font-size: 12px;")
         off_hbox.addWidget(off_lbl)
         off_hbox.addWidget(self.offset_spin)
-        off_hbox.addSpacing(30)
+        off_hbox.addSpacing(6)
         off_hbox.addWidget(self.warning_label, 1)
         bot_vbox.addWidget(off_cont)
         
@@ -415,9 +425,10 @@ class MetadataEditorDialog(QDialog):
         
         # --- RIGHT: Preview ---
         right_widget = QWidget(self)
-        right_widget.setFixedWidth(350)
+        right_widget.setMinimumWidth(218)
+        right_widget.setMaximumWidth(350)
         right_vbox = QVBoxLayout(right_widget)
-        right_vbox.setContentsMargins(10, 30, 10, 0)
+        right_vbox.setContentsMargins(10, 0, 10, 0)
         
         p_title = QLabel(tr("Preview"), right_widget)
         p_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Weight.Bold))
@@ -425,12 +436,13 @@ class MetadataEditorDialog(QDialog):
         
         self.preview_label = QLabel(right_widget)
         self.preview_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview_label.setMinimumSize(320, 320)
-        self.preview_label.setStyleSheet("background: transparent; border: none;")
+        self.preview_label.setMinimumSize(185, 185)
+        self.preview_label.setStyleSheet("background: #0E1013; border-radius: 6px; color: #B7BEC9;")
         right_vbox.addWidget(self.preview_label)
         
         self.file_info_label = QLabel("", right_widget)
         self.file_info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.file_info_label.setTextFormat(Qt.TextFormat.PlainText)
         self.file_info_label.setWordWrap(True)
         right_vbox.addWidget(self.file_info_label)
         right_vbox.addStretch()
@@ -511,7 +523,7 @@ class MetadataEditorDialog(QDialog):
                 combo.blockSignals(False)
             combo.setVisible(bool(directions))
             if field_key in mappings_dict["fields"].values():
-                self.mapping_error = f"重复目标列 / Duplicate target: {field_key}"
+                self.mapping_error = tr("Duplicate target: {field}", field=tr(field_key))
             if field_key != "IGNORE":
                 mappings_dict['fields'][col] = field_key
                 # Add GPS Ref if applicable
@@ -521,7 +533,7 @@ class MetadataEditorDialog(QDialog):
         try:
             self.metadata_entries = CSVConverter.convert_rows(self.raw_rows, mappings_dict, self.photos)
         except ValueError as exc:
-            self.mapping_error = f"坐标错误 / Invalid coordinates: {exc}"
+            self.mapping_error = tr("Invalid coordinates: {error}", error=exc)
             self.metadata_entries = []
         self._refresh_metadata_list()
         self.load_photo(max(self.current_index, 0))
@@ -710,7 +722,7 @@ class MetadataEditorDialog(QDialog):
         self.warning_label.setText(self.mapping_error or
             f"{tr('Matched')} {matched}/{p_c} · {tr('Records')} {count}")
         ok = not self.mapping_error and matched == p_c == count
-        self.warning_label.setStyleSheet("color: #4CAF50;" if ok else "color: #F44336;")
+        self.warning_label.setStyleSheet("color: #7BD6A5;" if ok else "color: #FFAA88;")
 
     def on_write_metadata(self):
         self._save_current_metadata()
@@ -731,7 +743,7 @@ class MetadataEditorDialog(QDialog):
             QMessageBox.warning(self, tr("Write Metadata"), f"#{m_idx + 1}: {exc}")
             return
         if not tasks:
-            QMessageBox.warning(self, tr("Write Metadata"), "无有效匹配 / No matching edits")
+            QMessageBox.warning(self, tr("Write Metadata"), tr("No matching edits"))
             return
         reply = QMessageBox.question(self, tr("Write Metadata"),
             tr("This will modify EXIF data in all {count} photos. Continue?").format(count=len(tasks)))

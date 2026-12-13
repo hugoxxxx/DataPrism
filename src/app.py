@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from src import __version__
 from src.core.config import init_config
 from src.ui.main_window import MainWindow
+from src.utils.i18n import set_language, tr
 from src.utils.logger import get_logger
 
 logger = get_logger("DataPrism")
@@ -30,9 +31,8 @@ def global_exception_handler(exctype, value, tb):
     try:
         QMessageBox.critical(
             None,
-            "程序错误 / Application Error",
-            f"程序遇到未处理的错误 / An unhandled error occurred:\n\n{value}\n\n"
-            f"详细信息已记录到日志文件 / Details have been logged to dataprism.log",
+            tr("Application error"),
+            tr("An unexpected error occurred. See the log for details."),
         )
     except Exception:
         # If GUI fails, at least print to console / 如果 GUI 失败，至少打印到控制台
@@ -40,7 +40,8 @@ def global_exception_handler(exctype, value, tb):
 
 
 def main():
-    init_config()
+    config = init_config()
+    set_language(config.get("language", "").replace("-", "_").split("_")[0].lower())
     # Install global exception handler / 安装全局异常处理器
     sys.excepthook = global_exception_handler
 

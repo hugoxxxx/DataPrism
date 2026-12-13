@@ -11,11 +11,10 @@ from pathlib import Path
 from uuid import uuid4
 
 from PySide6.QtCore import QEvent, QSize, Qt, QThread, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QFont, QIcon, QKeySequence, QPixmap, QShortcut, QTransform
+from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut, QTransform
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
-    QFormLayout,
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
@@ -26,6 +25,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressDialog,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QSplitter,
     QTableView,
@@ -44,6 +44,7 @@ from src.ui.borderless_delegate import BorderlessDelegate
 from src.ui.borderless_style import BorderlessStyle
 from src.ui.borderless_table_view import BorderlessTableView
 from src.ui.metadata_editor_dialog import MetadataEditorDialog
+from src.ui.qt_language import sync_qt_language
 from src.ui.settings_dialog import SettingsDialog
 from src.ui.style_manager import StyleManager
 from src.utils.i18n import get_current_language, toggle_language, tr
@@ -98,6 +99,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         """Initialize main window / 初始化主窗口"""
         super().__init__()
+        sync_qt_language()
         self.setWindowTitle("DataPrism")
         
         # Set Application Icon / 设置应用图标
@@ -105,7 +107,8 @@ class MainWindow(QMainWindow):
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
             
-        self.setGeometry(100, 100, 1200, 800)
+        area = self.screen().availableGeometry()
+        self.resize(min(1200, area.width() - 32), min(800, area.height() - 64))
         self.model = PhotoDataModel(self)
         self.supported_ext = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".dng"}
         self.progress_dialog = None  # Progress dialog instance
@@ -114,6 +117,7 @@ class MainWindow(QMainWindow):
         self._loading_thumbnails = {} # {file_path: PhotoItem}
         self._read_queue = deque()
         self._jobs = {}
+        self._activity = deque(maxlen=500)
         self._pending_single = 0
         self._drafts = {}
         self._save_shortcut = QShortcut(QKeySequence.StandardKey.Save, self)
@@ -139,19 +143,19 @@ class MainWindow(QMainWindow):
         left_widget = QWidget()
         left_widget.setObjectName("Sidebar")
         left_layout = QVBoxLayout(left_widget)
-        left_layout.setContentsMargins(12, 20, 12, 20)
+        left_layout.setContentsMargins(16, 16, 16, 16)
         left_layout.setSpacing(10)
         
-        left_layout.addSpacing(10)
+        left_layout.addSpacing(2)
         
         # Metadata Import button (Moved to TOP) / 导入元数据按钮（移至顶部）
         self.json_import_btn = QPushButton(f"{tr('Import Metadata')}")
-        self.json_import_btn.setFixedHeight(44)
-        self.json_import_btn.setStyleSheet(StyleManager.get_button_style(tier='primary'))
+        self.json_import_btn.setFixedHeight(38)
+        self.json_import_btn.setStyleSheet(StyleManager.get_button_style())
         self.json_import_btn.clicked.connect(self.import_metadata)
         left_layout.addWidget(self.json_import_btn)
         
-        left_layout.addSpacing(10)
+        left_layout.addSpacing(2)
         
         # Quick Write Section (Now below Import) / 一键写入区域（现在位于导入下方）
         self.sidebar_title = QLabel(tr("Quick Write"))
@@ -187,14 +191,14 @@ class MainWindow(QMainWindow):
         self._init_quick_write_history()
         
         for edit in [self.quick_camera_make, self.quick_camera_model, self.quick_lens_make, self.quick_lens_model, self.quick_focal, self.quick_focal_35mm, self.quick_film]:
-            edit.setStyleSheet(StyleManager.get_input_style().replace("padding: 8px 12px;", "padding: 6px 10px; font-size: 11px;"))
+            edit.setStyleSheet(StyleManager.get_input_style().replace("padding: 8px 12px;", "padding: 6px 10px; font-size: 13px;"))
             left_layout.addWidget(edit)
 
         # Connect auto-fill signals / 连接自动填充信号
         self.quick_camera_model.currentTextChanged.connect(self._on_camera_model_changed)
         self.quick_lens_model.currentTextChanged.connect(self._on_lens_model_changed)
             
-        btn_layout = QHBoxLayout()
+        btn_layout = QVBoxLayout()
         btn_layout.setSpacing(8)
         
         self.quick_apply_btn = QPushButton(tr("Apply to All"))
@@ -204,11 +208,11 @@ class MainWindow(QMainWindow):
         
         self.quick_apply_selected_btn = QPushButton(tr("Apply to Selected"))
         self.quick_apply_selected_btn.setMinimumHeight(36)
-        self.quick_apply_selected_btn.setStyleSheet(StyleManager.get_button_style(tier='secondary'))
+        self.quick_apply_selected_btn.setStyleSheet(StyleManager.get_button_style(tier='primary'))
         self.quick_apply_selected_btn.clicked.connect(self.on_quick_apply_selected)
         
-        btn_layout.addWidget(self.quick_apply_btn)
         btn_layout.addWidget(self.quick_apply_selected_btn)
+        btn_layout.addWidget(self.quick_apply_btn)
         left_layout.addLayout(btn_layout)
         
         left_layout.addStretch()
@@ -227,7 +231,7 @@ class MainWindow(QMainWindow):
         # Language toggle button / 语言切换按钮
         self.lang_btn = QPushButton(tr("EN") if get_current_language() == 'zh' else tr("中"))
         self.lang_btn.setFixedSize(40, 32)
-        self.lang_btn.setStyleSheet(StyleManager.get_button_style(tier='primary').replace("padding: 10px 18px;", "padding: 4px 8px;"))
+        self.lang_btn.setStyleSheet(StyleManager.get_button_style(tier='secondary').replace("padding: 10px 18px;", "padding: 4px 8px;"))
         self.lang_btn.clicked.connect(self.toggle_language)
         
         # About button / 关于按钮
@@ -241,9 +245,10 @@ class MainWindow(QMainWindow):
         bottom_ctrl_layout.addWidget(self.settings_btn)
         bottom_ctrl_layout.addWidget(self.lang_btn)
         bottom_ctrl_layout.addWidget(self.about_btn)
+        bottom_ctrl_layout.addStretch()
         left_layout.addLayout(bottom_ctrl_layout)
-        left_widget.setMaximumWidth(220)
-        left_widget.setMinimumWidth(180)
+        left_widget.setMaximumWidth(272)
+        left_widget.setMinimumWidth(202)
         
         # Main content area - Grid/List view
         # 主内容区域 - 网格/列表视图
@@ -253,23 +258,28 @@ class MainWindow(QMainWindow):
         # Top bar with buttons / 顶部栏按钮
         top_bar = QHBoxLayout()
         top_bar.setSpacing(12)
-        top_bar.setContentsMargins(0, 5, 0, 15)
+        center_layout.setContentsMargins(18, 16, 18, 14)
+        center_layout.setSpacing(12)
+        top_bar.setContentsMargins(0, 2, 0, 2)
 
         self.browse_btn = QPushButton(tr("Add Photos"))
-        self.browse_btn.setMinimumHeight(36)
-        self.browse_btn.setStyleSheet(StyleManager.get_button_style())
+        self.browse_btn.setFixedHeight(38)
+        self.browse_btn.setStyleSheet(StyleManager.get_button_style("primary"))
         self.browse_btn.clicked.connect(self.browse_files)
         top_bar.addWidget(self.browse_btn)
         
         # Refresh button
         self.refresh_btn = QPushButton(f"{tr('Refresh EXIF')}")
-        self.refresh_btn.setMinimumHeight(40)
-        self.refresh_btn.setStyleSheet(StyleManager.get_button_style(tier='primary'))
+        self.refresh_btn.setFixedHeight(38)
+        self.refresh_btn.setStyleSheet(StyleManager.get_button_style())
         self.refresh_btn.clicked.connect(self.refresh_exif)
         top_bar.addWidget(self.refresh_btn)
         
         top_bar.addStretch()
         
+        self.photo_count = QLabel()
+        self.photo_count.setStyleSheet(f"color: {StyleManager.c('text_secondary')}; font-size: 12px;")
+        top_bar.addWidget(self.photo_count)
         center_layout.addLayout(top_bar)
         
         self.table_view = BorderlessTableView()
@@ -278,43 +288,56 @@ class MainWindow(QMainWindow):
         center_layout.addWidget(self.table_view, stretch=0)
 
         # Placeholder (Below headers when empty) / 占位符（空态时在表头下方）
-        self.placeholder = QLabel(tr("Click 'Add Photos' button to import photos"))
-        self.placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.placeholder.setStyleSheet("""
-            QLabel {
-                color: #8e8e93;
-                font-size: 14px;
-                padding: 40px 100px;
-            }
-        """)
+        self.placeholder = QWidget()
+        empty = QVBoxLayout(self.placeholder)
+        empty.setSpacing(12)
+        empty.addStretch()
+        illustration = QLabel()
+        illustration.setPixmap(QIcon(get_resource_path("src/resources/empty.svg")).pixmap(QSize(136, 96)))
+        empty.addWidget(illustration, alignment=Qt.AlignmentFlag.AlignCenter)
+        self.empty_title = QLabel()
+        self.empty_title.setStyleSheet("font-size: 21px; font-weight: 600;")
+        empty.addWidget(self.empty_title, alignment=Qt.AlignmentFlag.AlignCenter)
+        formats = QLabel("JPEG   ·   PNG   ·   TIFF   ·   DNG")
+        formats.setStyleSheet(f"color: {StyleManager.c('text_secondary')}; font-size: 12px;")
+        empty.addWidget(formats, alignment=Qt.AlignmentFlag.AlignCenter)
+        empty.addStretch()
         center_layout.addWidget(self.placeholder, stretch=1)
 
-        # Log Console (Bottom position) / 日志控制台（底部位置）
         self.console_card = QWidget()
         self.console_card.setObjectName("ConsoleCard")
         self.console_card.setStyleSheet(f"""
             QWidget#ConsoleCard {{
-                background-color: #1c1c1e;
+                background-color: {StyleManager.c("bg_sidebar")};
                 border-top: 1px solid {StyleManager.COLOR_BORDER};
             }}
         """)
-        self.console_card.setFixedHeight(180)
+        self.console_card.setFixedHeight(112)
         console_layout = QVBoxLayout(self.console_card)
         console_layout.setContentsMargins(15, 10, 15, 10)
         
         self.console_title = QLabel(tr("Process Status"))
-        self.console_title.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY}; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px;")
-        console_layout.addWidget(self.console_title)
+        self.console_title.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY}; font-size: 13px; font-weight: 600;")
+        console_header = QHBoxLayout()
+        console_header.addWidget(self.console_title)
+        console_header.addStretch()
+        self.activity_toggle = QPushButton("−")
+        self.activity_toggle.setFixedSize(30, 22)
+        self.activity_toggle.setStyleSheet("padding: 0; font-size: 16px;")
+        self.activity_toggle.clicked.connect(self._toggle_activity)
+        console_header.addWidget(self.activity_toggle)
+        console_layout.addLayout(console_header)
         
         self.log_console = QPlainTextEdit()
         self.log_console.setReadOnly(True)
+        self.log_console.setMaximumBlockCount(500)
         self.log_console.setFrameShape(QPlainTextEdit.Shape.NoFrame)
         self.log_console.setStyleSheet(f"""
             QPlainTextEdit {{
                 background: transparent;
-                color: #8e8e93;
+                color: {StyleManager.c("text_secondary")};
                 font-family: {StyleManager.FONT_FAMILY_MONO};
-                font-size: 11px;
+                font-size: 12px;
                 line-height: 1.5;
             }}
         """)
@@ -354,18 +377,18 @@ class MainWindow(QMainWindow):
         # For technical parameters, use a balanced medium width
         # 对于技术参数，使用均衡的适中宽度
         for i in [1, 2, 3, 4, 5, 6, 7, 8, 9]:
-            header.resizeSection(i, 90)
+            header.resizeSection(i, 126 if i <= 4 or i == 9 else 92)
         
         # Stretch last section to utilize remaining horizontal space
         # 拉伸最后一列以利用剩余的水平空间
         header.setStretchLastSection(True)
         
         self.table_view.verticalHeader().setVisible(False)
-        self.table_view.verticalHeader().setDefaultSectionSize(52)  # Breathable row height
+        self.table_view.verticalHeader().setDefaultSectionSize(40)  # Breathable row height
         self.table_view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)
         self.table_view.setAlternatingRowColors(True)
         self.table_view.setShowGrid(False)
-        self.table_view.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.table_view.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.table_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table_view.customContextMenuRequested.connect(self.show_context_menu)
         
@@ -391,21 +414,21 @@ class MainWindow(QMainWindow):
         # 右侧检查器面板
         right_widget = QWidget()
         right_layout = QVBoxLayout(right_widget)
-        right_layout.setSpacing(12)
+        right_layout.setContentsMargins(12, 16, 12, 16)
+        right_layout.setSpacing(10)
         
         self.inspector_title = QLabel(tr("Inspector"))
-        self.inspector_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Weight.Bold))
-        self.inspector_title.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY}; text-transform: uppercase; letter-spacing: 2.5px; padding: 10px 0;")
+        self.inspector_title.setStyleSheet("font-size: 16px; font-weight: 600; padding: 6px 0;")
         right_layout.addWidget(self.inspector_title)
         # 1. Thumbnail Card (置顶 - 强化居中黑盒设计)
         self.thumb_card = QWidget()
         self.thumb_card.setObjectName("CinemaBox")
         # Must fit within the 300px sidebar / 必须适配 300px 的侧边栏
-        self.thumb_card.setFixedSize(280, 210) 
+        self.thumb_card.setFixedSize(280, 184)
         # Force black background and border / 强制黑色背景与边框
         self.thumb_card.setStyleSheet(f"""
             QWidget#CinemaBox {{
-                background-color: #000000;
+                background-color: #0E1013;
                 border: 1px solid {StyleManager.c("border")};
                 border-radius: 4px;
             }}
@@ -416,10 +439,10 @@ class MainWindow(QMainWindow):
         
         self.thumb_label = QLabel()
         self.thumb_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.thumb_label.setStyleSheet("border: none; background: transparent;")
+        self.thumb_label.setStyleSheet("border: none; background: transparent; color: #AAB3BE;")
         # Fix size to container to let AlignCenter do its job
         # 锁定到容器尺寸，让内部的 AlignCenter 真正发挥居中作用
-        self.thumb_label.setFixedSize(280, 210)
+        self.thumb_label.setFixedSize(280, 184)
         thumb_vbox.addWidget(self.thumb_label)
         
         # Center the box itself in the right layout
@@ -427,13 +450,13 @@ class MainWindow(QMainWindow):
         
         # 2. Rotation Controls (独立布局 - 移出卡片以获得更多呼吸感)
         rotate_layout = QHBoxLayout()
-        rotate_layout.setContentsMargins(0, 5, 0, 10)
+        rotate_layout.setContentsMargins(0, 0, 0, 0)
         rotate_layout.setSpacing(15)
         
         # Reinforce with injected CSS to override StyleManager defaults
         # 使用注入式 CSS 强制覆盖 StyleManager 的默认字号，确保加粗加大 (Ultra-Bold 900)
-        btn_style_base = StyleManager.get_button_style('primary')
-        large_icon_css = " QPushButton { font-size: 24px; font-weight: 900; padding: 2px; } "
+        btn_style_base = StyleManager.get_button_style('secondary')
+        large_icon_css = " QPushButton { font-size: 20px; font-weight: 500; padding: 2px; } "
         
         self.rotate_ccw_btn = QPushButton("↺")
         self.rotate_ccw_btn.setToolTip(tr("Rotate Left"))
@@ -469,18 +492,12 @@ class MainWindow(QMainWindow):
         exposure_card_layout = QVBoxLayout(exposure_card)
         
         self.exposure_label = QLabel(tr("Digital Back Display"))
-        self.exposure_label.setStyleSheet("""
-            color: #555557; 
-            font-size: 10px; 
-            font-weight: 800; 
-            text-transform: uppercase; 
-            letter-spacing: 1.5px;
-            padding: 12px 12px 2px 12px;
-        """)
+        self.exposure_label.setStyleSheet("font-size: 13px; font-weight: 600;")
+        exposure_card_layout.setContentsMargins(12, 10, 12, 12)
         exposure_card_layout.addWidget(self.exposure_label)
         
         lcd_container = QHBoxLayout()
-        lcd_container.setContentsMargins(10, 10, 10, 10)
+        lcd_container.setContentsMargins(0, 2, 0, 0)
         lcd_container.setSpacing(8)
         
         def create_lcd_panel(label_text, object_name_suffix):
@@ -522,15 +539,9 @@ class MainWindow(QMainWindow):
         basic_card_layout.setContentsMargins(15, 12, 15, 15)
         
         self.basic_label = QLabel(tr("Basic Info"))
-        self.basic_label.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY}; font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px;")
+        self.basic_label.setStyleSheet("font-size: 13px; font-weight: 600;")
         basic_card_layout.addWidget(self.basic_label)
-        
-        form = QFormLayout()
-        form.setVerticalSpacing(8)
-        form.setContentsMargins(0, 10, 0, 0)
-        # Ensure fields can grow vertically to accommodate wrapped text / 确保字段可以垂直增长以容纳自动换行文本
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        
+
         self.info_file = QLabel("--")
         self.info_camera_make = QLabel("--")
         self.info_camera_model = QLabel("--")
@@ -548,16 +559,17 @@ class MainWindow(QMainWindow):
         for lbl in [self.info_file, self.info_camera_make, self.info_camera_model, self.info_lens_make, self.info_lens_model, self.info_film, self.info_focal_native, self.info_focal_35mm, self.info_location, self.info_date, self.info_status]:
             lbl.setStyleSheet(value_style)
             lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            lbl.setTextFormat(Qt.TextFormat.PlainText)
             lbl.setWordWrap(True)
             # Allow vertical expansion for wrapped text / 允许换行文本垂直扩展
-            lbl.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.MinimumExpanding)
+            lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
         
         # Label style / 标签样式
         label_style = f"color: {StyleManager.COLOR_TEXT_SECONDARY}; font-size: {StyleManager.FONT_SIZE_TINY}; font-weight: {StyleManager.FONT_WEIGHT_MEDIUM}; letter-spacing: 0.5px;"
         # Use GridLayout instead of FormLayout for better control over wrapping/height
         # 使用网格布局代替表单布局，以更好地控制换行/高度
         grid = QGridLayout()
-        grid.setVerticalSpacing(8)
+        grid.setVerticalSpacing(6)
         grid.setContentsMargins(0, 10, 0, 0)
         grid.setColumnStretch(1, 1) # Allow value column to expand / 允许值列扩展
 
@@ -601,21 +613,26 @@ class MainWindow(QMainWindow):
         right_layout.addWidget(basic_card)
         right_layout.addStretch()
         
-        right_widget.setFixedWidth(300)
+        inspector = QScrollArea()
+        inspector.setWidgetResizable(True)
+        inspector.setFrameShape(QScrollArea.Shape.NoFrame)
+        inspector.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        inspector.setFixedWidth(316)
+        inspector.setWidget(right_widget)
+        inspector.setStyleSheet(f"QScrollArea, QScrollArea > QWidget > QWidget {{ background: {StyleManager.c('bg_sidebar')}; }}")
         
         # Add sections to main layout with splitter for resizing
         # 使用分割条添加到主布局以支持调整大小
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(left_widget)
         splitter.addWidget(center_widget)
-        splitter.addWidget(right_widget)
+        splitter.addWidget(inspector)
         splitter.setCollapsible(0, False)
         splitter.setCollapsible(1, False)
         splitter.setCollapsible(2, False)
         
-        # Set initial sizes (ratio: 180:800:300)
-        # 设置初始尺寸（比例：180:800:300）
-        splitter.setSizes([180, 820, 280])
+        splitter.setSizes([220, 664, 316])
+        splitter.setStretchFactor(1, 1)
         
         main_layout.addWidget(splitter)
         
@@ -623,14 +640,21 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(StyleManager.get_main_style() + StyleManager.get_sidebar_style())
 
         # Initialize layout state / 初始化布局状态
-        self._update_layout_factors()
+        self.refresh_ui()
+
+    def _toggle_activity(self):
+        expand = self.log_console.isHidden()
+        self.log_console.setVisible(expand)
+        self.console_card.setFixedHeight(112 if expand else 44)
+        self.activity_toggle.setText("−" if expand else "+")
+        self.activity_toggle.setToolTip(tr("Hide activity") if expand else tr("Show activity"))
 
     def on_files_dropped(self, file_paths: list[str]):
         """Callback when files are imported / 当文件被导入时的回调"""
         unique_files = self.model.add_photos(file_paths)
         if unique_files:
             self.queue_exif_read(unique_files)
-            self.add_log(tr("Imported {count} file(s).").format(count=len(unique_files)))
+            self.add_log("Imported {count} file(s).", count=len(unique_files))
         
         # Update layout factors
         self._update_layout_factors()
@@ -642,16 +666,19 @@ class MainWindow(QMainWindow):
         is_empty = (total == 0)
         self.placeholder.setVisible(is_empty)
         
-        layout = self.table_layout
-        if is_empty:
-            layout.setStretch(1, 0) # table_view
-            layout.setStretch(2, 1) # placeholder
-            self.table_view.setFixedHeight(self.table_view.horizontalHeader().height() + 2)
-        else:
-            layout.setStretch(1, 1) # table_view
-            layout.setStretch(2, 0) # placeholder
-            self.table_view.setMinimumHeight(0)
-            self.table_view.setMaximumHeight(16777215)
+        self.table_view.setVisible(not is_empty)
+        self.table_layout.setStretch(1, 1)
+        self.refresh_btn.setEnabled(not is_empty)
+        self.quick_apply_btn.setEnabled(not is_empty)
+        self.json_import_btn.setEnabled(not is_empty)
+        self._update_selection_state()
+
+    def _update_selection_state(self):
+        total = self.model.rowCount()
+        count = len(self.table_view.selectionModel().selectedRows())
+        self.photo_count.setText(tr("Photos: {count} · Selected: {selected}", count=total, selected=count))
+        for button in (self.quick_apply_selected_btn, self.rotate_ccw_btn, self.rotate_cw_btn):
+            button.setEnabled(bool(count))
 
     # --- File dialog import / 通过对话框导入 ---
     def browse_files(self):
@@ -673,7 +700,7 @@ class MainWindow(QMainWindow):
         self._flush_edits()
         dialog = SettingsDialog(self)
         if dialog.exec():
-            self.add_log(tr("Settings updated"))
+            self.add_log("Settings updated")
 
     def show_about(self):
         """Show about dialog / 显示关于对话框"""
@@ -809,7 +836,8 @@ class MainWindow(QMainWindow):
         """只确认已核对的文件 / Commit only verified rows."""
         for item in results:
             if item.get("message") or item["status"] != "success":
-                self.add_log(f"{item['status']} · {item['file']} · {item.get('message', '')}")
+                logger.warning("Write result %s for %s: %s", item["status"], item["file"], item.get("message"))
+                self.add_log(item["status"], path=item["file"], details=True)
         self.model.apply_updates((item["file"], item.get("metadata"), item["status"]) for item in results)
         self._refresh_inspector()
 
@@ -825,10 +853,11 @@ class MainWindow(QMainWindow):
     def on_exif_error(self, error_msg: str):
         """Handle worker errors / 处理工作线程错误"""
         logger.error(f"EXIF worker error: {error_msg}")
-        self.add_log(tr("Error: {msg}").format(msg=error_msg))
+        self.add_log("error", details=True)
 
     def on_selection_changed(self, *_):
         """Update inspector when selection changes / 选择变化时更新检查器"""
+        self._update_selection_state()
         self._refresh_inspector()
 
     def _refresh_inspector(self):
@@ -847,7 +876,9 @@ class MainWindow(QMainWindow):
             self.info_aperture.setText("-")
             self.info_shutter.setText("-")
             self.info_iso.setText("-")
-            self.thumb_label.clear()
+            self.info_focal_native.setText("-")
+            self.info_focal_35mm.setText("-")
+            self.thumb_label.setText(tr("Select a photo to preview"))
             return
         row = selection[0].row()
         photo = self.model.photos[row]
@@ -979,11 +1010,11 @@ class MainWindow(QMainWindow):
             transform = QTransform().rotate(photo.rotation)
             pixmap = pixmap.transformed(transform, Qt.TransformationMode.SmoothTransformation)
         
-        # 2. High-DPI aware scaling within sidebar constraints (280x210)
+        # 2. High-DPI aware scaling within sidebar constraints
         # 在侧边栏限制内进行高 DPI 缩放
         dpr = self.devicePixelRatioF()
         # Max available space in the label
-        max_w, max_h = 270, 200
+        max_w, max_h = self.thumb_label.width() - 8, self.thumb_label.height() - 8
         
         # Scale to match physical pixels for "Retina" clarity
         display_pix = pixmap.scaled(int(max_w * dpr), int(max_h * dpr), 
@@ -1025,7 +1056,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         if not self._closing and self.isVisible() and get_config().get("confirm_on_exit", True):
-            if QMessageBox.question(self, "DataPrism", "确认退出？ / Quit DataPrism?") != QMessageBox.StandardButton.Yes:
+            if QMessageBox.question(self, "DataPrism", tr("Quit DataPrism?")) != QMessageBox.StandardButton.Yes:
                 event.ignore()
                 return
         if not self._closing:
@@ -1041,13 +1072,18 @@ class MainWindow(QMainWindow):
     def toggle_language(self):
         """Toggle UI language between Chinese and English / 在中英文之间切换界面语言"""
         new_lang = toggle_language()
+        sync_qt_language()
+        config = get_config()
+        config.set("language", "zh_CN" if new_lang == "zh" else "en", False)
+        if not config.save():
+            QMessageBox.warning(self, tr("Settings"), tr("Could not save language preference"))
         self.refresh_ui()
         # Header refresh
         self.model.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, self.model.columnCount() - 1)
         self.table_view.horizontalHeader().viewport().update()
         
         # Update language button text / 更新语言按钮文本
-        self.lang_btn.setText("中" if new_lang == 'en' else "EN")
+        self.lang_btn.setText("中" if new_lang == "en" else "EN")
     
     def refresh_ui(self):
         """Refresh all UI text with current language / 用当前语言刷新所有 UI 文本"""
@@ -1068,8 +1104,12 @@ class MainWindow(QMainWindow):
         
         # Update content area / 更新内容区域
         self.browse_btn.setText(tr("Add Photos"))
-        self.placeholder.setText(tr("Click 'Add Photos' button to import photos"))
+        self.empty_title.setText(tr("Add photos to begin"))
+        self.activity_toggle.setToolTip(tr("Show activity") if self.log_console.isHidden() else tr("Hide activity"))
+        self.table_view.setAccessibleDescription(tr("Double-click a cell to edit"))
         self.console_title.setText(tr("Process Status"))
+        self.log_console.setPlainText("\n".join(map(self._activity_text, self._activity)))
+        self.log_console.moveCursor(self.log_console.textCursor().MoveOperation.End)
         
         # Tooltips / 工具提示
         self.settings_btn.setToolTip(tr("Settings"))
@@ -1078,6 +1118,9 @@ class MainWindow(QMainWindow):
         self.rotate_cw_btn.setToolTip(tr("Rotate Right"))
         self.lang_btn.setToolTip(tr("Switch to Chinese") if get_current_language() == 'en' else tr("Switch to English"))
         
+        for button in (self.settings_btn, self.about_btn, self.lang_btn, self.rotate_cw_btn, self.rotate_ccw_btn):
+            button.setAccessibleName(button.toolTip())
+
         # Update inspector / 更新检查器
         self.inspector_title.setText(tr("Inspector"))
         self.basic_label.setText(tr("Basic Info"))
@@ -1147,7 +1190,7 @@ class MainWindow(QMainWindow):
                 csv_parser = CSVParser(file_path)
                 headers, rows = csv_parser.parse()
                 if csv_parser.issues:
-                    raise ValueError(f"列数不符 / Unexpected field count: {csv_parser.issues[:10]}")
+                    raise ValueError(tr("Unexpected field count: {rows}", rows=csv_parser.issues[:10]))
                 
                 if not headers or not rows:
                     QMessageBox.warning(self, tr("Import Metadata"), tr("No data found in file"))
@@ -1182,7 +1225,7 @@ class MainWindow(QMainWindow):
                 
                 if not metadata_entries:
                     progress.close()
-                    QMessageBox.warning(self, tr("Import Metadata"), "No valid entries found in file")
+                    QMessageBox.warning(self, tr("Import Metadata"), tr("No valid entries found in file"))
                     return
                 
                 progress.close()
@@ -1194,9 +1237,18 @@ class MainWindow(QMainWindow):
             editor.deleteLater()
                 
         except Exception as e:
-            QMessageBox.critical(self, tr("Import Metadata"), f"Error: {str(e)}")
-            self.add_log(tr("Error importing metadata: {msg}").format(msg=str(e)))
-    
+            import json
+
+            logger.exception("Metadata import failed")
+            if isinstance(e, json.JSONDecodeError):
+                detail = tr("Invalid JSON at line {line}, column {col}", line=e.lineno, col=e.colno)
+            elif isinstance(e, ValueError) and not isinstance(e, UnicodeError):
+                detail = str(e)
+            else:
+                detail = tr("See the log for details.")
+            QMessageBox.critical(self, tr("Import Metadata"), tr("Error importing metadata: {msg}", msg=detail))
+            self.add_log("Import failed")
+
     def execute_metadata_write_tasks(self, tasks: list, draft=None):
         """按批次保存草稿 / Keep draft ownership per job."""
         if not tasks or self._closing:
@@ -1212,7 +1264,7 @@ class MainWindow(QMainWindow):
         self._refresh_inspector()
         job = uuid4().hex
         self._jobs[job] = draft
-        self.add_log(tr("Initiating batch metadata write..."))
+        self.add_log("Initiating batch metadata write...")
         request: list[dict] = [dict(task, job_id=job) for task in tasks]
         request[0]["options"] = self.worker.options()
         self.start_batch_write.emit(request)
@@ -1234,8 +1286,10 @@ class MainWindow(QMainWindow):
                     widget.clear()
         msg = tr("Successfully wrote metadata to {count} file(s)").format(count=result.get("success", 0))
         if failed:
-            msg += f"\n失败或未确认 / Failed or unverified: {failed}"
-        self.add_log(msg)
+            msg += "\n" + tr("Failed or unverified: {count}", count=failed)
+        self.add_log("Successfully wrote metadata to {count} file(s)", count=result.get("success", 0))
+        if failed:
+            self.add_log("Failed or unverified: {count}", count=failed)
         if not self._closing and (failed or get_config().get("show_completion_dialog", True)):
             QMessageBox.information(self, tr("Write Metadata"), msg)
         self._finish_close()
@@ -1442,16 +1496,26 @@ class MainWindow(QMainWindow):
             # Update placeholder visibility
             self._update_layout_factors()
             
-            self.add_log(tr("Removed selected photos."))
+            self.add_log("Removed selected photos.")
     
-    def add_log(self, message: str):
-        """Add a message to the process console / 向进程控制台添加消息"""
+    def _activity_text(self, entry):
+        timestamp, key, values, path, details = entry
+        message = tr(key, **values)
+        if path:
+            message += f" · {path}"
+        if details:
+            message += " · " + tr("Details in log")
+        return f"{timestamp}   {message}"
+
+    def add_log(self, message: str, *, path=None, details=False, **values):
         from datetime import datetime
-        timestamp = datetime.now().strftime("%H:%M:%S")
-        self.log_console.appendPlainText(f"[{timestamp}] {message}")
-        # Auto-scroll to bottom
-        self.log_console.moveCursor(self.log_console.textCursor().MoveOperation.End)
-                
+
+        entry = (datetime.now().strftime("%H:%M:%S"), message, values, path, details)
+        self._activity.append(entry)
+        if details and self.log_console.isHidden():
+            self._toggle_activity()
+        self.log_console.appendPlainText(self._activity_text(entry))
+
     def refresh_exif(self):
         """Refresh EXIF data for all photos / 刷新所有照片的 EXIF 数据"""
         if not self.model.photos:

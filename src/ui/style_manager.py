@@ -116,7 +116,7 @@ class StyleManager:
                 background-color: {cls.c("bg_card")};
                 color: {cls.c("btn_secondary_text")};
                 border: 1px solid {cls.c("border")};
-                border-radius: 4px;
+                border-radius: 6px;
                 padding: 6px 16px;
             }}
             QPushButton:hover {{
@@ -137,18 +137,25 @@ class StyleManager:
                 width: 1px;
             }}
             
+            QScrollBar:horizontal {{ height: 10px; }}
+            QScrollBar:vertical {{ width: 10px; }}
+            QScrollBar {{ background: {cls.c("bg_main")}; }}
+            QScrollBar::handle {{ background: #4C535D; border-radius: 4px; min-height: 24px; min-width: 24px; }}
+            QScrollBar::handle:hover {{ background: #788391; }}
+            QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+            QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
             /* Menu Styling */
             QMenu {{
                 background-color: {cls.c("bg_card")};
                 border: 1px solid {cls.c("border")};
-                border-radius: 4px;
+                border-radius: 6px;
                 padding: 4px;
             }}
             QMenu::item {{
                 padding: 6px 24px 6px 12px;
                 background-color: transparent;
                 color: {cls.c("text_primary")};
-                border-radius: 4px;
+                border-radius: 6px;
             }}
             QMenu::item:selected {{
                 background-color: {cls.c("btn_secondary_hover")};
@@ -164,7 +171,7 @@ class StyleManager:
                 background-color: {cls.c("bg_card")};
                 color: {cls.c("text_primary")};
                 border: 1px solid {cls.c("border")};
-                border-radius: 4px;
+                border-radius: 6px;
                 padding: 4px;
             }}
         """
@@ -202,9 +209,9 @@ class StyleManager:
                 background-color: {bg};
                 color: {text};
                 border: {border};
-                border-radius: 4px;
+                border-radius: 6px;
                 padding: 10px 18px;
-                font-weight: 500;
+                font-weight: 600;
                 font-size: {cls.t("size_small")};
                 text-align: center;
                 letter-spacing: 0.5px;
@@ -215,7 +222,16 @@ class StyleManager:
                 {"color: #FFFFFF;" if tier == 'ghost' else ""}
             }}
             QPushButton:pressed {{
-                background-color: rgba(0,0,0,0.2);
+                background-color: {cls.c("btn_secondary_hover")};
+                color: {cls.c("text_primary")};
+            }}
+            QPushButton:disabled {{
+                color: {cls.c("text_tertiary")};
+                background-color: {cls.c("bg_card")};
+                border: 1px solid {cls.c("border")};
+            }}
+            QPushButton:focus {{
+                border: 1px solid {cls.c("accent")};
             }}
         """
 
@@ -232,7 +248,7 @@ class StyleManager:
                 font-size: {cls.t("size_tiny")};
                 text-transform: uppercase;
                 letter-spacing: 0.5px;
-                margin-top: 15px;
+                margin-top: 4px;
                 margin-bottom: 5px;
             }}
         """
@@ -244,9 +260,9 @@ class StyleManager:
                 background-color: transparent;
                 color: {cls.c("text_secondary")};
                 border: none;
-                border-radius: 4px;
+                border-radius: 6px;
                 padding: 12px 14px;
-                font-weight: 500;
+                font-weight: 600;
                 font-size: {cls.t("size_small")};
                 text-align: left;
             }}
@@ -278,12 +294,14 @@ class StyleManager:
             QLineEdit, QComboBox, QSpinBox {{
                 background-color: {cls.c("bg_card")};
                 border: 1px solid {cls.c("border")};
-                border-radius: 4px;
+                border-radius: 6px;
                 padding: 8px 12px;
                 color: {cls.c("text_primary")};
                 selection-background-color: {cls.c("accent")};
+                selection-color: {cls.c("btn_primary_text")};
             }}
-            QLineEdit:focus, QComboBox:focus {{
+            QComboBox QLineEdit {{ border: 0; padding: 0; background: transparent; }}
+            QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{
                 border-color: {cls.c("accent")};
             }}
             QComboBox::drop-down {{
@@ -293,30 +311,15 @@ class StyleManager:
                 subcontrol-position: top right;
             }}
             QComboBox::down-arrow {{
+                image: url("{get_resource_path('src/resources/chevron.svg').replace(os.sep, '/')}");
                 width: 12px;
                 height: 12px;
-                image: none; /* Clear default arrow if problematic / 如果有问题则清除默认箭头 */
-                border-left: 1px solid transparent; /* Placeholder / 占位符 */
-                border-top: 1px solid {cls.c("text_secondary")};
-                border-right: 1px solid transparent; 
-                margin-top: 4px; 
-            }}
-            /* Attempt a pure CSS arrow trick or relies on default but colorized */
-            QComboBox::down-arrow {{
-                image: none;
-                width: 0; 
-                height: 0; 
-                border-left: 5px solid transparent;
-                border-right: 5px solid transparent;
-                border-top: 5px solid {cls.c("text_secondary")};
-                margin-right: 6px;
-                margin-top: 2px;
             }}
             QComboBox QAbstractItemView {{
                 background-color: {cls.c("bg_card")};
                 border: 1px solid {cls.c("border")};
                 selection-background-color: {cls.c("accent")};
-                selection-color: #FFFFFF;
+                selection-color: {cls.c("btn_primary_text")};
                 color: {cls.c("text_primary")};
                 outline: none;
                 padding: 4px;
@@ -331,7 +334,7 @@ class StyleManager:
             }}
             QComboBox QAbstractItemView::item:selected {{
                 background-color: {cls.c("accent")};
-                color: #FFFFFF;
+                color: {cls.c("btn_primary_text")};
             }}
         """
 
@@ -357,7 +360,7 @@ class StyleManager:
                 padding: 12px;
                 border: none;
                 border-bottom: 2px solid {cls.c("border")};
-                letter-spacing: 1.5px;
+                letter-spacing: 0px;
                 font-size: {font_size};
                 font-weight: 600;
             }}
@@ -369,7 +372,7 @@ class StyleManager:
             QListWidget {{
                 background-color: {cls.c("bg_main")};
                 border: 1px solid {cls.c("border")};
-                border-radius: 4px;
+                border-radius: 6px;
                 outline: none;
             }}
             QListWidget::item {{
@@ -378,7 +381,7 @@ class StyleManager:
             }}
             QListWidget::item:selected {{
                 background-color: {cls.c("accent")};
-                color: #FFFFFF;
+                color: {cls.c("btn_primary_text")};
                 font-weight: bold;
             }}
         """
@@ -387,9 +390,9 @@ class StyleManager:
     def get_lcd_style(cls):
         return f"""
             QWidget#LCDPanel {{
-                background-color: #050506;
+                background-color: {cls.c("bg_main")};
                 border: 1px solid {cls.c("border")};
-                border-radius: 4px;
+                border-radius: 6px;
             }}
             /* Specific ID list for better compatibility / 为了更好的兼容性使用具体 ID 列表 */
             QLabel#LCDValue_Ap, QLabel#LCDValue_Sh, QLabel#LCDValue_Iso {{

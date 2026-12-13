@@ -22,3 +22,11 @@
 - Ruff 的 F 规则及 Git 空白检查通过。Pyright 仍报告 3 条既有 PySide6 类型信息缺失，位于 `borderless_table_view.py` 的 `QStyleOptionViewItem.rect` 和 `state`。两个属性均通过运行时读写检查。
 
 The Windows benchmark covers synthetic JPEGs only. Timings include readback and table refresh. All 81 regression checks passed. Both packages passed startup checks. Three pre-existing PySide6 type diagnostics remain.
+
+## 界面与语言复测 / UI and localization follow-up
+
+同版本的后续界面修订已通过 83 项回归测试，语句覆盖率 68%。改用 Qt 原生表格绘制和自定义单元格委托后，Pyright 检查 src 为 0 错误、0 警告，Ruff F 规则通过。上面的性能数据来自界面调整前的版本。
+
+- 检查主窗口空列表、选中状态、设置、列映射和小窗口布局。使用项目样图的只读副本和模拟元数据。中英文 EXE 启动和 wheel 安装启动均通过。
+- 补齐 43 个文案键以及箭头符号。测试覆盖静态翻译键、插值字段、中英文切换、标准确认按钮、日志重译和设置存储值。原始 CSV 列名、照片内容、技术标识及系统文件选择器不强制翻译。
+- The UI revision passed 83 checks and both language launch checks. The benchmark table predates the UI change. Pyright now reports no diagnostics.

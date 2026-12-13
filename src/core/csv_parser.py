@@ -9,6 +9,8 @@ import csv
 import io
 from pathlib import Path
 
+from src.utils.i18n import tr
+
 
 class CSVParser:
     """
@@ -44,7 +46,7 @@ class CSVParser:
         reader = csv.reader(io.StringIO(text, newline=""), delimiter=self.delimiter, strict=True)
         self.headers = [h.strip() for h in next(reader)]
         if not all(self.headers) or len(set(self.headers)) != len(self.headers):
-            raise ValueError("空白或重复列名 / Empty or duplicate header")
+            raise ValueError(tr("Empty or duplicate header"))
         for cells in reader:
             if len(cells) != len(self.headers):
                 self.issues.append(reader.line_num)

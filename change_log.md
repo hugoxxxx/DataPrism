@@ -2,6 +2,8 @@
 
 ## [1.3.0] 2026-12-13 · 自动并发与写入加速 / Adaptive concurrency
 
+- 调整三栏界面、选中状态和批量写入按钮。照片详情支持滚动，操作记录可收起。 / Updated the three-pane layout, selection feedback and write actions. Photo details scroll and activity can be collapsed.
+- 补齐中英文提示、列映射和设置文案，切换语言时同步更新表头、操作记录和 Qt 标准按钮。保存语言偏好，保留原始文件名、导入列名和字段值。 / Localize mapping, settings and messages. Language changes persist and update headers, activity and standard Qt buttons. Original filenames, source headers and metadata values stay unchanged.
 - 沿用逐文件参数与 `-execute`，通过 `-stay_open` 复用 ExifTool。自动调度替代手动线程数，空闲 30 秒后只保留一个通道。 / Reuse ExifTool processes, choose concurrency automatically and retire extra channels after 30 idle seconds.
 - 合并连续编辑，复用核验数据刷新表格，按连续行通知界面。保留胶卷改写备注的行为。 / Coalesce edits and reuse verified metadata for table updates. Film edits still replace comments.
 - 缩略图缓存同时限制数量与估算字节数。新增运行依赖 psutil。 / Preview caches have count and byte limits. Added psutil as a runtime dependency.

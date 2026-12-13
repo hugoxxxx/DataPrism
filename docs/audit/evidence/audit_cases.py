@@ -785,3 +785,74 @@ def test_readded_file_ignores_stale_result(qtbot):
     w.model.add_photos(["a.jpg"])
     w.on_exif_read_results({"a.jpg": {"Model": "stale"}})
     assert w.model.photos[0].exif_data is None
+
+
+def test_translation_catalog():
+    import ast
+    import re
+    from string import Formatter
+    from src.utils import i18n
+
+    root = Path(i18n.__file__).resolve().parents[1]
+    catalog = i18n.TranslationManager().translations
+    for key, item in catalog.items():
+        assert set(item) == {"zh", "en"} and all(item.values()), key
+        placeholders = [
+            sorted(name for _, name, _, _ in Formatter().parse(text) if name is not None)
+            for text in (key, item["zh"], item["en"])
+        ]
+        assert placeholders[0] == placeholders[1] == placeholders[2], key
+        if key != "中":
+            assert not re.search("[一-龥]", item["en"]), key
+
+    required = set(PhotoDataModel.COLUMNS)
+    for file in root.rglob("*.py"):
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", "")
+            if name in ("tr", "create_form_row") or getattr(node.func, "attr", "") == "add_log":
+                for arg in node.args[:3 if name == "create_form_row" else 1]:
+                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value:
+                        required.add(arg.value)
+    assert not required.difference(catalog)
+
+
+def test_language_switch_and_activity(qtbot, monkeypatch):
+    from src.ui.qt_language import sync_qt_language
+    from src.ui.settings_dialog import SettingsDialog
+    from src.utils.i18n import get_current_language, set_language, tr
+
+    before = get_current_language()
+    config = get_config()
+    monkeypatch.setitem(config.config, "language", "zh_CN")
+    monkeypatch.setattr(config, "save", lambda: True)
+    set_language("zh")
+    w = MainWindow()
+    qtbot.addWidget(w)
+    try:
+        w.add_log("Settings updated")
+        for language in ["zh", "en", "zh"]:
+            if language != get_current_language():
+                w.toggle_language()
+            assert config.get("language").startswith(language)
+            assert w.log_console.toPlainText().endswith(tr("Settings updated"))
+            assert w.info_focal_native.text() == "-"
+            assert w.empty_title.text() == tr("Add photos to begin")
+            assert not w.quick_apply_selected_btn.isEnabled()
+            box = QMessageBox(w)
+            box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+            assert ("是" if language == "zh" else "Yes") in box.button(QMessageBox.Yes).text()
+            settings = SettingsDialog(w)
+            assert settings.log_level_combo.currentData() == config.get("log_level", "INFO")
+            assert settings.portable_mode_check.text() == tr("Portable Mode")
+            with pytest.raises(ValueError) as err:
+                V.validate_datetime("2026-02-31")
+            assert ("日期" if language == "zh" else "datetime") in str(err.value)
+        w._toggle_activity()
+        assert w.log_console.isHidden()
+        w.add_log("error", details=True)
+        assert not w.log_console.isHidden()
+    finally:
+        set_language(before)
+        sync_qt_language()

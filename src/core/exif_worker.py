@@ -12,6 +12,7 @@ from src.core.config import get_config
 from src.core.exif_pool import ExifPool
 from src.core.write_verifier import path_key, verify
 from src.utils.argfile_util import ArgfileManager, safe_path
+from src.utils.i18n import tr
 from src.utils.logger import get_logger
 from src.utils.resource_mgr import get_exiftool_path
 
@@ -96,7 +97,7 @@ class ExifToolWorker(QObject):
             data = self._read(file_paths, self.options())
             missing = [p for p in file_paths if p not in data]
             if missing:
-                self.error_occurred.emit(f"读取失败 / Read failed ({len(missing)}): {missing[0]}")
+                self.error_occurred.emit(tr("Read failed ({count}): {path}", count=len(missing), path=missing[0]))
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             self.error_occurred.emit(str(exc))
         finally:
@@ -115,7 +116,7 @@ class ExifToolWorker(QObject):
     def _write(self, tasks, options):
         paths = [task["file_path"] for task in tasks]
         if len({path_key(path) for path in paths}) != len(paths):
-            raise ValueError("重复文件 / Duplicate path")
+            raise ValueError(tr("Duplicate path"))
 
         def write_chunk(channel, chunk):
             files = [task["file_path"] for task in chunk]
