@@ -35,32 +35,34 @@ class ArgfileManager:
         return ArgfileManager._create(safe_path(p) for p in file_paths)
 
     @staticmethod
-    def create_write_args(write_tasks, overwrite=True, preserve_date=True):
+    def write_lines(write_tasks, overwrite=True, preserve_date=True):
         """逐文件状态与多行值 / Frame each response and escape multiline values."""
 
-        def arguments():
-            for index, task in enumerate(write_tasks):
-                if overwrite:
-                    yield "-overwrite_original"
-                if preserve_date:
-                    yield "-P"
-                yield "-charset"
-                yield "filename=utf8"
-                yield "-E"
-                for tag, value in task["exif_data"].items():
-                    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_:]*", tag):
-                        raise ValueError("Invalid metadata tag")
-                    if value is None:
-                        continue
-                    text = html.escape(str(value), quote=False)
-                    text = text.replace("\r", "&#13;").replace("\n", "&#10;")
-                    yield f"-{tag}={text}"
-                yield "-echo4"
-                yield "DP_END_" + str(index) + "=$" + "{status}"
-                yield safe_path(task["file_path"])
-                yield "-execute"
+        for index, task in enumerate(write_tasks):
+            yield "-q"
+            if overwrite:
+                yield "-overwrite_original"
+            if preserve_date:
+                yield "-P"
+            yield "-charset"
+            yield "filename=utf8"
+            yield "-E"
+            for tag, value in task["exif_data"].items():
+                if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_:]*", tag):
+                    raise ValueError("Invalid metadata tag")
+                if value is None:
+                    continue
+                text = html.escape(str(value), quote=False)
+                text = text.replace("\r", "&#13;").replace("\n", "&#10;")
+                yield f"-{tag}={text}"
+            yield "-echo4"
+            yield "DP_END_" + str(index) + "=$" + "{status}"
+            yield safe_path(task["file_path"])
+            yield "-execute"
 
-        return ArgfileManager._create(arguments())
+    @staticmethod
+    def create_write_args(write_tasks, overwrite=True, preserve_date=True):
+        return ArgfileManager._create(ArgfileManager.write_lines(write_tasks, overwrite, preserve_date))
 
     @staticmethod
     def cleanup(path):

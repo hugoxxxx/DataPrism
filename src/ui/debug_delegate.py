@@ -7,7 +7,7 @@ Debug Delegate - Diagnostic version with extensive logging
 
 from PySide6.QtWidgets import QStyledItemDelegate, QStyle
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainter, QColor, QPen
+from PySide6.QtGui import QColor, QPen
 from src.utils.logger import get_logger
 
 logger = get_logger('DataPrism.DebugDelegate')

@@ -4,3 +4,4 @@ Pillow>=11.0.0
 pytest>=8.0.0
 pytest-cov>=4.1.0
 memory-profiler>=0.61.0  # For performance monitoring / 用于性能监控
+psutil>=5.9

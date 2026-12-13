@@ -6,7 +6,7 @@ Command pattern implementation for undo/redo operations
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any
+from typing import Dict, Any
 from collections import deque
 
 

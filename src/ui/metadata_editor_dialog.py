@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 from src.core.csv_converter import CSVConverter
 from src.core.metadata_parser import MetadataEntry
 from src.core.photo_model import PhotoItem
+from src.core.task_scheduler import submit_preview, trim_cache
 from src.core.thumbnail_worker import ThumbnailWorker
 from src.ui.style_manager import StyleManager
 from src.utils import gps_utils
@@ -611,7 +612,8 @@ class MetadataEditorDialog(QDialog):
                 
                 # Use cache if available / 如果有缓存则使用缓存
                 if p.file_path in self.thumb_cache:
-                    cached_pix = self.thumb_cache[p.file_path]
+                    cached_pix = self.thumb_cache.pop(p.file_path)
+                    self.thumb_cache[p.file_path] = cached_pix
                     # Ensure aspect ratio is preserved and sharp for high DPI
                     scaled_pix = cached_pix.scaled(round(self.preview_label.width() * dpr),
                                                  round(self.preview_label.height() * dpr),
@@ -637,7 +639,7 @@ class MetadataEditorDialog(QDialog):
                 # Explicitly connect to slots for main thread safety
                 worker.signals.finished.connect(self._on_thumbnail_ready)
                 worker.signals.error.connect(self._on_thumbnail_error_handler)
-                self.threadpool.start(worker)
+                submit_preview(self.threadpool, worker)
                 
                 self.file_info_label.setText(f"{p.file_name}")
             else:
@@ -656,8 +658,7 @@ class MetadataEditorDialog(QDialog):
         if 0 <= self.current_index < len(self.photos) and self.photos[self.current_index].file_path == path:
             from src.core.config import get_config
             self.thumb_cache[path] = pix
-            while len(self.thumb_cache) > get_config().get("max_cache_size", 100):
-                self.thumb_cache.pop(next(iter(self.thumb_cache)))
+            trim_cache(self.thumb_cache, get_config().get("max_cache_size", 100))
             scaled_pix = pix.scaled(round(self.preview_label.width() * dpr),
                                  round(self.preview_label.height() * dpr),
                                  Qt.AspectRatioMode.KeepAspectRatio, 

@@ -20,6 +20,13 @@ DataPrism is a tool for managing photo EXIF metadata (元数据管理工具). It
 - **Bilingual / 双语界面**: Full support for English and Simplified Chinese (完整支持中英文界面).
 - **Core Stability / 核心稳定性**: Improved ExifTool robustness and parsing accuracy (增强了 ExifTool 的鲁棒性及元数据解析精度).
 
+## v1.3.0 · 自动调度 / Automatic scheduling
+
+- 程序根据批次规模、CPU、可用内存、最大文件和相似批次吞吐量选择 1–4 个 ExifTool 进程，忽略旧配置中的 `worker_threads`。缩略图单独调度。 / DataPrism chooses 1–4 ExifTool processes automatically and schedules previews separately.
+- 同一照片的表格编辑在最后一次更改后约 300 毫秒合并保存。按 Ctrl+S 可立即提交。批量写入、刷新和退出前会先提交待保存的编辑。 / Inline edits coalesce per photo for 300 ms. Ctrl+S, batch writes, refresh and exit flush pending edits.
+- 写入后回读一次，核对字段并更新表格。若响应中断，程序只读回现场，不自动重写。 / A single readback verifies writes and updates the table. Interrupted writes are never replayed automatically.
+- [Windows 实测和限制 / Windows measurements and limitations](docs/audit/RETEST_1.3.0.md)
+
 ## v1.2.1 · 写入核对 / Write verification
 
 - 每批新增照片按文件名排序，追加到现有列表后。可在编辑器拖放或倒序，取消不改变主表。 / Each import appends files in filename order. Reordering in the editor leaves the main table unchanged.

@@ -111,6 +111,10 @@ class TranslationManager:
             "Modified": {"zh": "已修改", "en": "Modified"},
             "Error loading EXIF": {"zh": "加载 EXIF 出错", "en": "Error loading EXIF"},
             "pending": {"zh": "待处理", "en": "Pending"},
+            "pending_save": {"zh": "待保存", "en": "Pending save"},
+            "saving": {"zh": "保存中", "en": "Saving"},
+            "saved": {"zh": "已保存", "en": "Saved"},
+            "save_failed": {"zh": "保存未确认", "en": "Save unconfirmed"},
             "loaded": {"zh": "已加载", "en": "Loaded"},
             "error": {"zh": "出错", "en": "Error"},
             "modified": {"zh": "已修改", "en": "Modified"},
@@ -154,7 +158,6 @@ class TranslationManager:
             # Settings Options / 设置选项
             "ExifTool Path": {"zh": "ExifTool 路径", "en": "ExifTool Path"},
             "ExifTool Timeout": {"zh": "ExifTool 超时", "en": "ExifTool Timeout"},
-            "Worker Threads": {"zh": "工作线程数", "en": "Worker Threads"},
             "Auto Save Changes": {"zh": "自动保存修改", "en": "Auto Save Changes"},
             "Confirm on Exit": {"zh": "退出时确认", "en": "Confirm on Exit"},
             "Show Completion Dialog": {"zh": "显示完成对话框", "en": "Show Completion Dialog"},
@@ -193,7 +196,6 @@ class TranslationManager:
                 "en": "DEBUG(Detail), INFO(Normal), WARNING(Warning), ERROR(Failure). INFO is recommended."
             },
             "Max time to wait for ExifTool (seconds)": {"zh": "ExifTool 操作的最大等待时间（秒）", "en": "Max time to wait for ExifTool (seconds)"},
-            "Number of parallel worker threads": {"zh": "批量处理时的并行工作线程数", "en": "Number of parallel worker threads"},
             "Automatically save changes to config.json": {"zh": "自动将修改保存至 config.json", "en": "Automatically save changes to config.json"},
             "Show confirmation dialog before exiting": {"zh": "退出程序前弹出确认对话框", "en": "Show confirmation dialog before exiting"},
             "Show summary after batch operations": {"zh": "批量操作完成后显示摘要对话框", "en": "Show summary after batch operations"},

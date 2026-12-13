@@ -10,8 +10,8 @@ from collections import OrderedDict, deque
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QEvent, QSize, Qt, QThread, QThreadPool, Signal
-from PySide6.QtGui import QFont, QIcon, QPixmap, QTransform
+from PySide6.QtCore import QEvent, QSize, Qt, QThread, QThreadPool, QTimer, Signal
+from PySide6.QtGui import QFont, QIcon, QKeySequence, QPixmap, QShortcut, QTransform
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -38,6 +38,7 @@ from src.core.config import get_config
 from src.core.exif_worker import ExifToolWorker
 from src.core.metadata_parser import MetadataParser
 from src.core.photo_model import PhotoDataModel
+from src.core.task_scheduler import submit_preview, trim_cache
 from src.core.thumbnail_worker import ThumbnailWorker
 from src.ui.borderless_delegate import BorderlessDelegate
 from src.ui.borderless_style import BorderlessStyle
@@ -92,7 +93,7 @@ class MainWindow(QMainWindow):
 
     start_exif_read = Signal(list)
     start_batch_write = Signal(list)
-    start_single_write = Signal(str, dict)
+    start_single_write = Signal(str, dict, dict)
 
     def __init__(self):
         """Initialize main window / 初始化主窗口"""
@@ -114,6 +115,9 @@ class MainWindow(QMainWindow):
         self._read_queue = deque()
         self._jobs = {}
         self._pending_single = 0
+        self._drafts = {}
+        self._save_shortcut = QShortcut(QKeySequence.StandardKey.Save, self)
+        self._save_shortcut.activated.connect(self._save_now)
         self._closing = False
         self._previews = OrderedDict()
         self._setup_worker()
@@ -666,11 +670,9 @@ class MainWindow(QMainWindow):
 
     def show_settings(self):
         """Show settings dialog / 显示设置对话框"""
+        self._flush_edits()
         dialog = SettingsDialog(self)
         if dialog.exec():
-            # Refresh anything that needs immediate update if necessary
-            # 如果需要，刷新任何需要立即更新的内容
-            self.threadpool.setMaxThreadCount(get_config().get("worker_threads", 2))
             self.add_log(tr("Settings updated"))
 
     def show_about(self):
@@ -688,7 +690,6 @@ class MainWindow(QMainWindow):
         self.worker_thread = QThread(self)
         self.worker.moveToThread(self.worker_thread)
 
-        # Connect signals
         # Connect signals
         self.worker.read_finished.connect(self.on_exif_read_results)
         self.worker.write_finished.connect(self.on_exif_write_results)
@@ -709,10 +710,42 @@ class MainWindow(QMainWindow):
         """单项写入入队 / Queue inline edits."""
         if self._closing:
             return
+        if path not in self._drafts:
+            timer = QTimer(self)
+            timer.setSingleShot(True)
+            timer.timeout.connect(lambda: self._flush_path(path))
+            self._drafts[path] = (timer, {}, self.worker.options())
+        timer, changes, _ = self._drafts[path]
+        changes.update(fields)
+        timer.start(300)
+        photo = self.model.lookup(path)
+        if photo:
+            photo.pending = True
+            photo.status = "pending_save"
+            self._refresh_inspector()
+
+    def _save_now(self):
+        self.table_view.setFocus()
+        self._flush_edits()
+
+    def _flush_edits(self):
+        for path in list(self._drafts):
+            self._flush_path(path)
+
+    def _flush_path(self, path):
+        timer, fields, options = self._drafts.pop(path)
+        timer.stop()
+        timer.deleteLater()
+        photo = self.model.lookup(path)
+        if photo:
+            photo.pending = False
+            photo.saving += 1
+            photo.status = "saving"
+            self._refresh_inspector()
         self._pending_single += 1
         if not self.worker_thread.isRunning():
             self.worker_thread.start()
-        self.start_single_write.emit(path, fields)
+        self.start_single_write.emit(path, fields, options)
 
     def queue_exif_read(self, file_paths: list[str], show_progress: bool = False, silent: bool = False):
         """Queue EXIF read in worker thread / 在工作线程中排队读取 EXIF
@@ -727,7 +760,8 @@ class MainWindow(QMainWindow):
             
         if self._closing:
             return
-        self._read_queue.append(file_paths)
+        self._flush_edits()
+        self._read_queue.append([(p, self.model.lookup(p)) for p in file_paths])
         self._is_refreshing = True
         # Show progress dialog if requested
         if show_progress and not self.progress_dialog:
@@ -750,14 +784,16 @@ class MainWindow(QMainWindow):
 
     def on_exif_read_results(self, results: dict):
         """每个读请求均有终态 / Finish even after partial reads."""
-        paths = self._read_queue.popleft() if self._read_queue else list(results)
+        targets = self._read_queue.popleft() if self._read_queue else [(p, self.model.lookup(p)) for p in results]
         self._is_refreshing = bool(self._read_queue)
         if not self._is_refreshing and self.progress_dialog:
             self.progress_dialog.close()
             self.progress_dialog.deleteLater()
             self.progress_dialog = None
-        for path in paths:
-            self.model.set_exif_data(path, results.get(path))
+        self.model.apply_updates(
+            (path, results.get(path), None)
+            for path, photo in targets if photo is self.model.lookup(path)
+        )
         self._refresh_inspector()
         self._finish_close()
 
@@ -772,11 +808,10 @@ class MainWindow(QMainWindow):
     def _apply_results(self, results):
         """只确认已核对的文件 / Commit only verified rows."""
         for item in results:
-            if item["status"] == "success":
-                self.model.mark_modified(item["file"])
             if item.get("message") or item["status"] != "success":
                 self.add_log(f"{item['status']} · {item['file']} · {item.get('message', '')}")
-        self.queue_exif_read([item["file"] for item in results], silent=True)
+        self.model.apply_updates((item["file"], item.get("metadata"), item["status"]) for item in results)
+        self._refresh_inspector()
 
     def on_exif_progress(self, progress: int):
         """Handle progress update / 处理进度更新
@@ -889,11 +924,14 @@ class MainWindow(QMainWindow):
         # 显式连接到方法以确保使用队列连接（在主线程执行）
         worker.signals.finished.connect(self._on_thumbnail_ready)
         worker.signals.error.connect(self._on_thumbnail_error_handler)
-        self.threadpool.start(worker)
+        submit_preview(self.threadpool, worker)
 
     def _on_thumbnail_ready(self, file_path, image):
         """Finalize thumbnail in GUI thread / 在 GUI 线程完成缩略图"""
         photo = self._loading_thumbnails.pop(file_path, None)
+        if photo is not self.model.lookup(file_path):
+            self._refresh_inspector()
+            return
         if photo:
             pixmap = QPixmap.fromImage(image)
             self._on_thumbnail_loaded(photo, file_path, pixmap)
@@ -901,6 +939,9 @@ class MainWindow(QMainWindow):
     def _on_thumbnail_error_handler(self, file_path, error_msg):
         """Handle error in GUI thread / 在 GUI 线程处理错误"""
         photo = self._loading_thumbnails.pop(file_path, None)
+        if photo is not self.model.lookup(file_path):
+            self._refresh_inspector()
+            return
         if photo:
             self._on_thumbnail_error(photo, file_path, error_msg)
 
@@ -910,8 +951,7 @@ class MainWindow(QMainWindow):
         # 确保我们仍在查看同一文件
         photo.thumbnail = pixmap
         self._previews[photo.file_path] = photo
-        while len(self._previews) > get_config().get("max_cache_size", 100):
-            _, old = self._previews.popitem(last=False)
+        for old in trim_cache(self._previews, get_config().get("max_cache_size", 100), lambda p: p.thumbnail):
             old.thumbnail = None
         selected = self.table_view.selectedIndexes()
         if selected:
@@ -976,11 +1016,11 @@ class MainWindow(QMainWindow):
         if hasattr(self, "worker_thread") and self.worker_thread.isRunning():
             self.worker_thread.quit()
             self.worker_thread.wait()
+        self.worker.close()
 
     def _finish_close(self):
         """所有操作完成后退出 / Drain accepted operations before teardown."""
         if self._closing and not (self._jobs or self._pending_single or self._read_queue):
-            from PySide6.QtCore import QTimer
             QTimer.singleShot(0, self.close)
 
     def closeEvent(self, event):
@@ -988,6 +1028,8 @@ class MainWindow(QMainWindow):
             if QMessageBox.question(self, "DataPrism", "确认退出？ / Quit DataPrism?") != QMessageBox.StandardButton.Yes:
                 event.ignore()
                 return
+        if not self._closing:
+            self._save_now()
         self._closing = True
         if self._jobs or self._pending_single or self._read_queue:
             self.setEnabled(False)
@@ -1161,6 +1203,13 @@ class MainWindow(QMainWindow):
             return
         if not self.worker_thread.isRunning():
             self.worker_thread.start()
+        self._flush_edits()
+        for task in tasks:
+            photo = self.model.lookup(task["file_path"])
+            if photo:
+                photo.saving += 1
+                photo.status = "saving"
+        self._refresh_inspector()
         job = uuid4().hex
         self._jobs[job] = draft
         self.add_log(tr("Initiating batch metadata write..."))
@@ -1388,7 +1437,6 @@ class MainWindow(QMainWindow):
             rows = sorted([index.row() for index in selection], reverse=True)
             for row in rows:
                 self._previews.pop(self.model.photos[row].file_path, None)
-                self._loading_thumbnails.pop(self.model.photos[row].file_path, None)
                 self.model.removeRow(row)
             
             # Update placeholder visibility

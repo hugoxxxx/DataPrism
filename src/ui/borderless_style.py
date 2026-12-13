@@ -6,8 +6,6 @@ Borderless Style - Custom QProxyStyle to disable selection borders
 """
 
 from PySide6.QtWidgets import QProxyStyle, QStyle
-from PySide6.QtCore import QRect
-from PySide6.QtGui import QPalette
 
 
 class BorderlessStyle(QProxyStyle):

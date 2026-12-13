@@ -8,6 +8,7 @@ if (
 
 import cProfile
 import shutil
+import statistics
 import tempfile
 import threading
 import time
@@ -25,7 +26,7 @@ from src.ui.main_window import MainWindow
 app = QApplication([])
 get_config().set("confirm_on_exit", False, False)
 pool = QThreadPool.globalInstance()
-pool.setMaxThreadCount(4)
+get_config().set("show_completion_dialog", False, False)
 proc = psutil.Process()
 now = time.perf_counter
 
@@ -66,11 +67,16 @@ with tempfile.TemporaryDirectory() as d:
         def sample():
             while not stop.wait(0.05):
                 rss = proc.memory_info().rss
-                kids = proc.children(recursive=True)
+                try:
+                    children = sum(
+                        k.memory_info().rss for k in proc.children(recursive=True)
+                    )
+                except psutil.NoSuchProcess:
+                    continue
                 for i, val in enumerate(
                     [
                         rss,
-                        rss + sum(k.memory_info().rss for k in kids if k.is_running()),
+                        rss + children,
                     ]
                 ):
                     peak[i] = max(peak[i], val)
@@ -93,13 +99,13 @@ with tempfile.TemporaryDirectory() as d:
             elapsed = now() - t
             loaded = sum(p.status == "loaded" for p in win.model.photos)
             t = now()
-            win.start_batch_write.emit(
+            win.execute_metadata_write_tasks(
                 [
                     dict(file_path=f, exif_data={"Model": f"DP{i}"})
                     for i, f in enumerate(files)
                 ]
             )
-            until(lambda: written)
+            until(lambda: written and not win._jobs)
             writing = now() - t
             app.processEvents()
             timer.stop()
@@ -110,6 +116,10 @@ with tempfile.TemporaryDirectory() as d:
                 (e := Image.open(f).getexif()).get(272) == f"DP{i}"
                 and e.get(315) == "Control"
                 for i, f in enumerate(files)
+            )
+            assert loaded == check == written[0]["success"] == n
+            assert len(read) == 1 and all(
+                p.exif_data["Model"] == f"DP{i}" for i, p in enumerate(win.model.photos)
             )
             print(
                 n,
@@ -132,6 +142,21 @@ with tempfile.TemporaryDirectory() as d:
                 check,
                 flush=True,
             )
+            if n == 36:
+                samples = []
+                for i in range(10):
+                    t = now()
+                    win._submit_single(files[0], {"Model": f"Warm{i}"})
+                    win._flush_edits()
+                    until(lambda: win._pending_single == 0)
+                    samples.append(now() - t)
+                    assert win.model.photos[0].exif_data["Model"] == f"Warm{i}"
+                print(
+                    "Warm single median/max ms",
+                    statistics.median(samples) * 1000,
+                    max(samples) * 1000,
+                    flush=True,
+                )
         finally:
             stop.set()
             win.worker_thread.quit()

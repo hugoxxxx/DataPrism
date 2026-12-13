@@ -144,13 +144,6 @@ class SettingsDialog(QDialog):
         self.timeout_spin.setStyleSheet(input_style)
         left_form.addRow(*create_form_row("ExifTool Timeout", self.timeout_spin, "Max time to wait for ExifTool (seconds)"))
         
-        # Worker Threads
-        self.threads_spin = QSpinBox()
-        self.threads_spin.setMinimumHeight(34)
-        self.threads_spin.setRange(1, 16)
-        self.threads_spin.setStyleSheet(input_style)
-        left_form.addRow(*create_form_row("Worker Threads", self.threads_spin, "Number of parallel worker threads"))
-
         # Log Level
         self.log_level_combo = QComboBox()
         self.log_level_combo.setMinimumHeight(34)
@@ -254,7 +247,6 @@ class SettingsDialog(QDialog):
         """Load current settings into UI / 将当前设置加载到 UI"""
         self.exiftool_path_edit.setText(self.config.get('exiftool_path', 'exiftool'))
         self.timeout_spin.setValue(self.config.get('exiftool_timeout', 30))
-        self.threads_spin.setValue(self.config.get('worker_threads', 2))
         self.confirm_exit_check.setChecked(self.config.get('confirm_on_exit', True))
         self.show_completion_check.setChecked(self.config.get('show_completion_dialog', True))
         self.overwrite_original_check.setChecked(self.config.get('overwrite_original', True))
@@ -272,7 +264,6 @@ class SettingsDialog(QDialog):
         """Save UI settings to config / 将 UI 设置保存到配置"""
         self.config.set('exiftool_path', self.exiftool_path_edit.text(), save_immediately=False)
         self.config.set('exiftool_timeout', self.timeout_spin.value(), save_immediately=False)
-        self.config.set('worker_threads', self.threads_spin.value(), save_immediately=False)
         self.config.set('confirm_on_exit', self.confirm_exit_check.isChecked(), save_immediately=False)
         self.config.set('show_completion_dialog', self.show_completion_check.isChecked(), save_immediately=False)
         self.config.set('overwrite_original', self.overwrite_original_check.isChecked(), save_immediately=False)

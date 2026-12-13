@@ -8,7 +8,6 @@ Entry point / 程序入口
 import sys
 import traceback
 
-from PySide6.QtCore import QThreadPool
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from src import __version__
@@ -41,7 +40,7 @@ def global_exception_handler(exctype, value, tb):
 
 
 def main():
-    config = init_config()
+    init_config()
     # Install global exception handler / 安装全局异常处理器
     sys.excepthook = global_exception_handler
 
@@ -67,22 +66,22 @@ def main():
 
         StyleManager.load_theme("studio_dark")
 
-        # Limit thread pool to prevent OOM during batch thumbnail generation
-        # 限制线程池并发数，防止批量加载缩略图时内存溢出
-        # 36 photos * 50MB RAM = ~1.8GB, but QImageReader might spike. Safer to serialization.
-        QThreadPool.globalInstance().setMaxThreadCount(config.get("worker_threads", 2))
-
         # Set application metadata / 设置应用程序元数据
         window = MainWindow()
         window.show()
         if "--smoke-test" in sys.argv:
             # 仅检查引擎与窗口 / Check packaged resources without opening user files.
-            import subprocess
-
+            from src.core.exif_process import Session
             from src.utils.resource_mgr import get_exiftool_path
 
             app.processEvents()
-            subprocess.run([get_exiftool_path(), "-ver"], check=True, timeout=30, capture_output=True)
+            session = Session(get_exiftool_path())
+            try:
+                version, _ = session.request(["-ver"], 30)
+                if not version.strip():
+                    raise RuntimeError("ExifTool version missing")
+            finally:
+                session.close()
             window.hide()
             window.close()
             return

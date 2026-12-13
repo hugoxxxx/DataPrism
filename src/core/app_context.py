@@ -5,7 +5,7 @@ Application context / service locator for dependency injection
 应用程序上下文/服务定位器，用于依赖注入
 """
 
-from typing import Dict, Any, Type, TypeVar
+from typing import Dict, Any, TypeVar
 import logging
 
 logger = logging.getLogger(__name__)

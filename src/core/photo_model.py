@@ -8,7 +8,7 @@ Data model for managing image metadata with caching
 import logging
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +43,9 @@ class PhotoItem:
     thumbnail: QPixmap | None = None  # Cached thumbnail
     status: str = "pending"  # Status: pending, loaded, modified, error
     is_modified: bool = False
+    edits: dict[int, str] = field(default_factory=dict)
+    saving: int = 0
+    pending: bool = False
 
     # Extended metadata fields / 扩展元数据字段
     aperture: str | None = None  # e.g., "2.8"
@@ -158,6 +161,9 @@ class PhotoDataModel(QAbstractTableModel):
         # 未连接写入器的独立模型保留本地编辑 / Standalone models edit locally.
         if not self.parent():
             self.set_exif_data(photo.file_path, {**photo.exif_data, **fields})
+        else:
+            photo.edits[col] = text
+            self.dataChanged.emit(index, index)
         self.dataChangedForWrite.emit(photo.file_path, fields)
         return True
 
@@ -209,6 +215,8 @@ class PhotoDataModel(QAbstractTableModel):
             return photo.file_name
         if photo.exif_data is None:
             return tr("error" if photo.status == "error" else "Loading...") if display else ""
+        if col in photo.edits:
+            return photo.edits[col] or ("--" if display else "")
         if 5 <= col <= 11:
             value = getattr(photo, self.DERIVED[col - 5])
         else:
@@ -264,7 +272,41 @@ class PhotoDataModel(QAbstractTableModel):
         """统一路径键 / Use platform-aware path keys."""
         return os.path.normcase(os.path.abspath(path))
 
-    def set_exif_data(self, file_path, exif_data):
+    def lookup(self, path):
+        row = self._rows.get(self.key(path))
+        return self.photos[row] if row is not None else None
+
+    def apply_updates(self, updates):
+        """Emit one change per contiguous range of updated rows."""
+        rows = set()
+        for path, data, outcome in updates:
+            row = self._rows.get(self.key(path))
+            if row is None:
+                continue
+            rows.add(row)
+            photo = self.photos[row]
+            if data is not None or outcome is None:
+                self.set_exif_data(path, data, notify=False)
+            if outcome is not None:
+                photo.saving = max(0, photo.saving - 1)
+                if outcome == "success":
+                    self.mark_modified(path, notify=False)
+                photo.status = "saved" if outcome == "success" else "save_failed"
+                if not (photo.pending or photo.saving):
+                    photo.edits.clear()
+            if photo.pending or photo.saving:
+                photo.status = "pending_save" if photo.pending else "saving"
+        first = last = -1
+        for row in sorted(rows):
+            if first < 0 or row != last + 1:
+                if first >= 0:
+                    self.dataChanged.emit(self.index(first, 0), self.index(last, len(self.COLUMNS)-1))
+                first = row
+            last = row
+        if first >= 0:
+            self.dataChanged.emit(self.index(first, 0), self.index(last, len(self.COLUMNS)-1))
+
+    def set_exif_data(self, file_path, exif_data, notify=True):
         """完整替换派生值 / Clear cached fields missing from a fresh read."""
         idx = self._rows.get(self.key(file_path))
         if idx is None:
@@ -284,7 +326,8 @@ class PhotoDataModel(QAbstractTableModel):
         ):
             setattr(photo, name, None)
         self._parse_exposure_data(photo, exif_data or {})
-        self.dataChanged.emit(self.index(idx, 0), self.index(idx, len(self.COLUMNS) - 1))
+        if notify:
+            self.dataChanged.emit(self.index(idx, 0), self.index(idx, len(self.COLUMNS) - 1))
 
     def _parse_exposure_data(self, photo: PhotoItem, exif_data: dict[str, Any]) -> None:
         """
@@ -309,7 +352,11 @@ class PhotoDataModel(QAbstractTableModel):
             else:
                 try:
                     exp_float = float(exp_time)
-                    photo.shutter_speed = str(exp_float)
+                    inverse = 1 / exp_float if 1e-9 < exp_float < 1 else 0
+                    if inverse and abs(inverse - round(inverse)) < 1e-5:
+                        photo.shutter_speed = f"1/{round(inverse)}"
+                    else:
+                        photo.shutter_speed = str(exp_float)
                 except (ValueError, TypeError):
                     photo.shutter_speed = str(exp_time)
         elif "ShutterSpeed" in exif_data:
@@ -479,14 +526,15 @@ class PhotoDataModel(QAbstractTableModel):
                 fields[aliases.get(key, key)] = str(value)
         return MetadataValidator.normalize_fields(fields)
 
-    def mark_modified(self, file_path: str):
+    def mark_modified(self, file_path: str, notify=True):
         """仅标记成功的文件 / Mark verified files only."""
         idx = self._rows.get(self.key(file_path))
         if idx is not None:
             photo = self.photos[idx]
             photo.is_modified = True
             self.modified_items.add(photo.file_path)
-            self.dataChanged.emit(self.index(idx, 0), self.index(idx, len(self.COLUMNS) - 1))
+            if notify:
+                self.dataChanged.emit(self.index(idx, 0), self.index(idx, len(self.COLUMNS) - 1))
 
     def get_modified_files(self) -> list[str]:
         """Get list of modified files / 获取修改过的文件列表"""

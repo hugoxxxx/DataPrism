@@ -20,9 +20,11 @@ from hypothesis import strategies as st
 from PIL import Image
 from PySide6.QtCore import QThreadPool
 from PySide6.QtWidgets import QMessageBox
+from src.core import task_scheduler as scheduling
 from src.core.config import Config, get_config
 from src.core.csv_converter import CSVConverter
 from src.core.csv_parser import CSVParser
+from src.core.exif_process import Channel, Session
 from src.core.exif_worker import ExifToolWorker
 from src.core.metadata_parser import MetadataEntry, MetadataParser
 from src.core.photo_model import PhotoDataModel
@@ -264,7 +266,7 @@ def test_timeout(qtbot, monkeypatch):
     def timeout(*a, **kw):
         raise subprocess.TimeoutExpired("exiftool", 30)
 
-    monkeypatch.setattr(subprocess, "run", timeout)
+    monkeypatch.setattr(Channel, "run", timeout)
     try:
         with qtbot.waitSignal(w.worker.finished, timeout=3000):
             w.queue_exif_read(["x"], True)
@@ -365,6 +367,7 @@ def test_resources(photo, monkeypatch, code):
     def fail(*a, **kw):
         raise OSError(code, os.strerror(code))
 
+    monkeypatch.setattr(Session, "__init__", fail)
     monkeypatch.setattr(tempfile, "mkstemp", fail)
     assert batch((f, {"Model": "OK"}))["failed"] == 1 and Path(f).read_bytes() == orig
 
@@ -396,11 +399,11 @@ def test_shutdown(qtbot, monkeypatch):
     def delayed(*a, **kw):
         busy.set()
         time.sleep(2.3)
-        return subprocess.CompletedProcess([], 0, b"[]", b"")
+        return b"[]", b""
 
     w = MainWindow()
     qtbot.addWidget(w)
-    monkeypatch.setattr(subprocess, "run", delayed)
+    monkeypatch.setattr(Channel, "run", delayed)
     w.queue_exif_read(["file"])
     assert busy.wait(3)
     w._stop_worker()
@@ -525,9 +528,18 @@ def test_all_fields(photo):
     """多字段联合写入 / Round-trip a realistic edit plan."""
     f = photo("中文 测试.jpg")
     entry = MetadataEntry(
-        iso="400", aperture="f/2.8", shutter_speed="1/125", focal_length="27.5mm",
-        focal_length_35mm="50", shot_date="2026-01-01", camera_model="M & F",
-        lens_model="Lens", location="-31.2,-120.5", notes="first\nSecond", film_stock="Gold")
+        iso="400",
+        aperture="f/2.8",
+        shutter_speed="1/125",
+        focal_length="27.5mm",
+        focal_length_35mm="50",
+        shot_date="2026-01-01",
+        camera_model="M & F",
+        lens_model="Lens",
+        location="-31.2,-120.5",
+        notes="first\nSecond",
+        film_stock="Gold",
+    )
     fields = Editor._build_exif_dict(None, entry)
     result = batch((f, fields))
     assert result["success"] == 1, result
@@ -539,7 +551,7 @@ def test_duplicate_target(qtbot, photo):
     """重复映射必须明示 / Duplicate mappings cannot be committed."""
     f = photo()
     headers = ["Model", "Camera"]
-    d = Editor(model(f).photos, [], headers, [{"Model":"A","Camera":"B"}])
+    d = Editor(model(f).photos, [], headers, [{"Model": "A", "Camera": "B"}])
     qtbot.addWidget(d)
     assert d.mapping_error
     d.mappings["Camera"]["field"].setCurrentIndex(0)
@@ -550,9 +562,12 @@ def test_duplicate_target(qtbot, photo):
 def test_reorder_now(qtbot, photo):
     """立即同步 / Drag order is available synchronously."""
     paths = [photo(), photo("b.jpg")]
-    d = Editor(model(*paths).photos, [MetadataEntry(iso="100"),MetadataEntry(iso="200")])
+    d = Editor(
+        model(*paths).photos, [MetadataEntry(iso="100"), MetadataEntry(iso="200")]
+    )
     qtbot.addWidget(d)
     from PySide6.QtCore import QModelIndex
+
     assert d.photo_list.model().moveRow(QModelIndex(), 0, QModelIndex(), 2)
     assert [item.file_path for item in d.photos] == paths[::-1]
     QThreadPool.globalInstance().waitForDone()
@@ -560,7 +575,9 @@ def test_reorder_now(qtbot, photo):
 
 def test_json_url(tmp_path):
     f = tmp_path / "input.json"
-    f.write_text('[{"notes":"https://example.com/abc",}, // comment\n]', encoding="utf8")
+    f.write_text(
+        '[{"notes":"https://example.com/abc",}, // comment\n]', encoding="utf8"
+    )
     assert MetadataParser().parse_file(str(f))[0].notes == "https://example.com/abc"
 
 
@@ -581,7 +598,7 @@ def test_single_backup(photo, monkeypatch):
     w = ExifToolWorker()
     results = []
     w.write_finished.connect(results.append)
-    w.write_exif(f, {"Model":"Verified"})
+    w.write_exif(f, {"Model": "Verified"})
     assert results[0]["status"] == "success"
     assert tag(f, 272) == "Verified"
     assert Path(f + "_original").read_bytes() == before
@@ -606,3 +623,165 @@ def test_real_quick_write(qtbot, photo, monkeypatch):
     finally:
         w._stop_worker()
         QThreadPool.globalInstance().waitForDone()
+
+
+def test_old_concurrency_setting(tmp_path):
+    path = tmp_path / "legacy.json"
+    path.write_text(json.dumps(dict(worker_threads=99, overwrite_original=False)))
+    config = Config(str(path))
+    assert "worker_threads" not in config.get_all()
+    assert config.get("overwrite_original") is False
+    assert path.exists()
+
+
+def test_scheduler_limits_and_feedback(monkeypatch):
+    monkeypatch.setattr(scheduling, "resources", lambda: (8, 4096))
+    monkeypatch.setattr(scheduling, "max_file_mib", lambda paths: 1)
+    scheduler = scheduling.Scheduler()
+    plan = lambda n: scheduler.plan(["test.jpg"] * n, "write")
+    assert [plan(n).workers for n in (1, 36, 100, 500)] == [1, 2, 4, 4]
+    scheduler.observe(plan(100), 100, 1)
+    scheduler.observe(plan(100), 100, 2)
+    assert plan(100).workers == 3
+    assert plan(36).workers == 2
+    monkeypatch.setattr(scheduling, "resources", lambda: (8, 400))
+    assert plan(500).workers == 1
+    monkeypatch.setattr(scheduling, "resources", lambda: (8, 4096))
+    monkeypatch.setattr(scheduling, "max_file_mib", lambda paths: 80)
+    assert plan(500).workers == 2
+    monkeypatch.setattr(scheduling, "max_file_mib", lambda paths: 256)
+    assert plan(500).workers == 1
+
+
+def test_reuse_restart_idle(photo, monkeypatch, qtbot):
+    monkeypatch.setattr(scheduling, "resources", lambda: (8, 4096))
+    files = [photo(f"{i}.jpg") for i in range(11)]
+    w = ExifToolWorker()
+    w.pool.idle_seconds = 0.1
+    try:
+        w.read_exif(files)
+        primary, secondary = w.pool.channels
+        assert primary.session and secondary.session
+        first = primary.session
+        qtbot.waitUntil(lambda: len(w.pool.channels) == 1, timeout=5000)
+        assert secondary.session is None
+        assert w.read_exif_sync(files[0])["Artist"] == "Original"
+        assert primary.session is first
+        first.close()
+        assert w.read_exif_sync(files[0])["Artist"] == "Original"
+        assert primary.session is not first
+    finally:
+        w.close()
+
+
+def test_fallback_on_probe_failure(photo, monkeypatch):
+    def fail(*args):
+        raise BrokenPipeError("probe failed")
+
+    monkeypatch.setattr(Session, "request", fail)
+    f = photo()
+    result = batch((f, {"Model": "Disk"}))
+    assert result["success"] == 1 and tag(f, 272) == "Disk"
+
+
+def test_lost_write_response(photo, monkeypatch):
+    original = Session.request
+    writes = []
+
+    def lose(self, lines, timeout):
+        response = original(self, lines, timeout)
+        if "-execute" in lines:
+            writes.append(lines)
+            raise TimeoutError("lost response")
+        return response
+
+    monkeypatch.setattr(Session, "request", lose)
+    f = photo()
+    item = batch((f, {"Model": "Once"}))["results"][0]
+    assert item["status"] == "unknown" and len(writes) == 1
+    assert item["metadata"]["Model"] == tag(f, 272) == "Once"
+
+
+@pytest.mark.parametrize("trigger", ["timer", "save", "close", "refresh"])
+def test_coalesced_edits(photo, qtbot, trigger):
+    w = MainWindow()
+    qtbot.addWidget(w)
+    f = photo()
+    w.model.add_photos([f])
+    w.model.set_exif_data(f, {})
+    sent = []
+    w.start_single_write.connect(lambda p, fields, opts: sent.append(fields))
+    for col, value in [(2, "old"), (1, "brand"), (2, "new")]:
+        idx = w.model.index(0, col)
+        assert w.model.setData(idx, value)
+        assert w.model.data(idx) == value
+    assert not sent and w.model.photos[0].status == "pending_save"
+    if trigger == "save":
+        w._save_now()
+    elif trigger == "close":
+        w.close()
+    elif trigger == "refresh":
+        w.queue_exif_read([f])
+    if trigger != "timer":
+        assert len(sent) == 1
+    qtbot.waitUntil(
+        lambda: bool(sent) and not (w._pending_single or w._read_queue), timeout=10000
+    )
+    assert sent == [{"Make": "brand", "Model": "new"}]
+    assert tag(f, 272) == "new" and tag(f, 271) == "brand"
+    assert w.model.photos[0].status == ("loaded" if trigger == "refresh" else "saved")
+    w._stop_worker()
+
+
+def test_ranges_and_pending_overlay(qtbot):
+    m = model("a", "b", "c", "d")
+    spans = []
+    m.dataChanged.connect(lambda a, b: spans.append((a.row(), b.row())))
+    m.apply_updates((p, {"ExposureTime": 0.008}, None) for p in ("d", "a", "b"))
+    assert spans == [(0, 1), (3, 3)] and m.photos[0].shutter_speed == "1/125"
+    photo = m.photos[0]
+    photo.edits[2] = "new"
+    photo.pending = True
+    photo.saving = 1
+    m.apply_updates([("a", {"Model": "old"}, "success")])
+    assert m.data(m.index(0, 2)) == "new" and photo.status == "pending_save"
+
+
+def test_cache_byte_cap(qtbot):
+    from PySide6.QtGui import QPixmap
+
+    cache = {p: QPixmap(64, 64) for p in "ab"}
+    scheduling.trim_cache(cache, 100, budget=64 * 64 * cache["a"].depth() // 8)
+    assert list(cache) == ["b"]
+
+
+def test_inline_batch_order(photo, qtbot, monkeypatch):
+    w = MainWindow()
+    qtbot.addWidget(w)
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
+    f = photo()
+    w.model.add_photos([f])
+    w.model.set_exif_data(f, {})
+    try:
+        w.model.setData(w.model.index(0, 2), "earlier")
+        w.execute_metadata_write_tasks([dict(file_path=f, exif_data={"Model": "batch"})])
+        assert w._pending_single and not w._drafts
+        w.model.setData(w.model.index(0, 2), "latest")
+        w._flush_edits()
+        qtbot.waitUntil(lambda: not (w._pending_single or w._jobs), timeout=10000)
+        assert w.model.photos[0].status == "saved"
+        assert tag(f, 272) == w.model.data(w.model.index(0, 2)) == "latest"
+        assert not w._read_queue
+    finally:
+        w._stop_worker()
+
+
+def test_readded_file_ignores_stale_result(qtbot):
+    w = MainWindow()
+    qtbot.addWidget(w)
+    w.model.add_photos(["a.jpg"])
+    w._read_queue.append([("a.jpg", w.model.photos[0])])
+    w.model.removeRow(0)
+    w.model.add_photos(["a.jpg"])
+    w.on_exif_read_results({"a.jpg": {"Model": "stale"}})
+    assert w.model.photos[0].exif_data is None

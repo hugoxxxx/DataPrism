@@ -6,7 +6,7 @@ Asynchronous thumbnail loader using thread pool to avoid UI blocking
 """
 
 from PySide6.QtCore import QObject, QRunnable, Signal, QSize, Qt
-from PySide6.QtGui import QImageReader, QPixmap, QImage
+from PySide6.QtGui import QImageReader, QImage
 import logging
 import time
 

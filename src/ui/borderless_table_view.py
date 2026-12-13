@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QTableView, QStyleOptionViewItem, QStyle
-from PySide6.QtCore import Qt, QRect, QPoint
-from PySide6.QtGui import QPainter, QColor, QPen
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QPainter, QColor
 
 
 class BorderlessTableView(QTableView):

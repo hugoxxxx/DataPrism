@@ -1,5 +1,12 @@
 # DataPrism Change Log / 变更日志
 
+## [1.3.0] 2026-12-13 · 自动并发与写入加速 / Adaptive concurrency
+
+- 沿用逐文件参数与 `-execute`，通过 `-stay_open` 复用 ExifTool。自动调度替代手动线程数，空闲 30 秒后只保留一个通道。 / Reuse ExifTool processes, choose concurrency automatically and retire extra channels after 30 idle seconds.
+- 合并连续编辑，复用核验数据刷新表格，按连续行通知界面。保留胶卷改写备注的行为。 / Coalesce edits and reuse verified metadata for table updates. Film edits still replace comments.
+- 缩略图缓存同时限制数量与估算字节数。新增运行依赖 psutil。 / Preview caches have count and byte limits. Added psutil as a runtime dependency.
+- [复测结果 / Retest](docs/audit/RETEST_1.3.0.md)
+
 ## [1.2.1] 2026-12-13 · 写入与导入修复 / Write and import fixes
 
 [复测结果 / Retest](docs/audit/RETEST_1.2.1.md)

@@ -223,11 +223,11 @@ class Config:
             data = json.loads(self.config_file.read_text(encoding="utf8"))
             if not isinstance(data, dict):
                 raise ValueError("Expected an object")
+            data.pop("worker_threads", None)
             for key, default in self.config.items():
                 if key in data and type(data[key]) is not type(default):
                     raise ValueError(key)
             for key, limit in (
-                ("worker_threads", 16),
                 ("exiftool_timeout", 300),
                 ("max_cache_size", 10000),
                 ("log_max_size_mb", 100),
