@@ -297,7 +297,15 @@ class MainWindow(QMainWindow):
         center_layout.addWidget(self.table_view, stretch=0)
 
         # Placeholder (Below headers when empty) / 占位符（空态时在表头下方）
-        self.placeholder = QWidget()
+        self.placeholder = QPushButton()
+        self.placeholder.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.placeholder.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.placeholder.setStyleSheet(f"""
+            QPushButton {{ background: transparent; border: 1px solid transparent; padding: 0; }}
+            QPushButton:hover, QPushButton:focus {{ border-color: {StyleManager.c("accent")}; }}
+            QPushButton:pressed {{ background: {StyleManager.c("bg_sidebar")}; }}
+        """)
+        self.placeholder.clicked.connect(self.browse_btn.click)
         empty = QVBoxLayout(self.placeholder)
         empty.setSpacing(12)
         empty.addStretch()
@@ -310,6 +318,8 @@ class MainWindow(QMainWindow):
         formats = QLabel("JPEG   ·   PNG   ·   TIFF   ·   DNG")
         formats.setStyleSheet(f"color: {StyleManager.c('text_secondary')}; font-size: 12px;")
         empty.addWidget(formats, alignment=Qt.AlignmentFlag.AlignCenter)
+        for label in (illustration, self.empty_title, formats):
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         empty.addStretch()
         center_layout.addWidget(self.placeholder, stretch=1)
 
@@ -1130,6 +1140,7 @@ class MainWindow(QMainWindow):
         
         # Update content area / 更新内容区域
         self.browse_btn.setText(tr("Add Photos"))
+        self.placeholder.setAccessibleName(self.browse_btn.text())
         self.empty_title.setText(tr("Add photos to begin"))
         self.activity_toggle.setToolTip(tr("Show activity") if self.log_console.isHidden() else tr("Hide activity"))
         self.table_view.setAccessibleDescription(tr("Double-click a cell to edit"))

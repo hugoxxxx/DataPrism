@@ -865,6 +865,37 @@ def test_language_switch_and_activity(qtbot, monkeypatch):
         sync_qt_language()
 
 
+def test_empty_area_adds_photos(qtbot, monkeypatch, photo):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtWidgets import QFileDialog, QLabel
+
+    w = MainWindow()
+    qtbot.addWidget(w, before_close_func=lambda window: window.hide())
+    w.show()
+    area = w.placeholder
+    assert area.isVisible() and area.accessibleName() == w.browse_btn.text()
+    calls = []
+    files = []
+
+    def choose(*args):
+        calls.append(args)
+        return files, ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", choose)
+    monkeypatch.setattr(w, "queue_exif_read", lambda paths: None)
+    points = [QPoint(6, 6)] + [label.geometry().center() for label in area.findChildren(QLabel)]
+    for point in points:
+        assert w.childAt(area.mapTo(w, point)) is area
+        qtbot.mouseClick(area, Qt.MouseButton.LeftButton, pos=point)
+    assert len(calls) == 4 and w.model.rowCount() == 0
+    qtbot.mouseClick(area, Qt.MouseButton.RightButton)
+    assert len(calls) == 4
+    files.append(photo())
+    qtbot.mouseClick(area, Qt.MouseButton.LeftButton)
+    assert len(calls) == 5 and w.model.rowCount() == 1
+    assert area.isHidden() and w.table_view.isVisible()
+
+
 @pytest.mark.parametrize("ext", ["json", "xlsx"])
 def test_template_export_import_and_write(ext, qtbot, photo, monkeypatch, tmp_path):
     from PySide6.QtWidgets import QFileDialog
