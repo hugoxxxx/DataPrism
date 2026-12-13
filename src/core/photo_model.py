@@ -61,6 +61,7 @@ class PhotoItem:
     shutter_speed: str | None = None  # e.g., "1/125"
     iso: str | None = None  # e.g., "400"
     film_stock: str | None = None  # e.g., "Kodak Portra 400"
+    notes: str | None = None
     focal_length: str | None = None  # e.g., "80mm"
     focal_length_35mm: str | None = None  # e.g., "50mm"
     location: str | None = None  # e.g., "Tokyo, JP"
@@ -161,6 +162,16 @@ class PhotoDataModel(QAbstractTableModel):
         fields = {tag: text}
         if col == 10:
             fields = {"UserComment": f"Film: {text}" if text else "", "ImageDescription": text}
+        elif tag == "UserComment":
+            if text == (self.data(index, Qt.ItemDataRole.EditRole) or "").strip():
+                return False
+            # Keep legacy values that exist only in the comment when replacing it.
+            if (photo.notes or "") != (photo.exif_data.get("UserComment") or ""):
+                if (photo.film_stock and not photo.exif_data.get("Film")
+                        and not photo.exif_data.get("ImageDescription") and 10 not in photo.edits):
+                    fields["ImageDescription"] = photo.film_stock
+                if photo.location and not photo.exif_data.get("Location") and 11 not in photo.edits:
+                    fields[PLACE] = photo.location
         try:
             if tag == FRAME and text:
                 fields[tag] = str(frame_number(text))
@@ -248,6 +259,8 @@ class PhotoDataModel(QAbstractTableModel):
             tag = self.TAGS[col]
             if tag == "Coordinates":
                 value = photo.gps
+            elif tag == "UserComment":
+                value = photo.notes
             elif tag == ALTITUDE:
                 value = photo.gps_altitude
             else:
@@ -430,7 +443,7 @@ class PhotoDataModel(QAbstractTableModel):
         if "Film" in exif_data:
             photo.film_stock = str(exif_data["Film"])
 
-        user_comment = str(exif_data.get("UserComment", "")) if exif_data else ""
+        user_comment = str(exif_data.get("UserComment") or "")
 
         photo.gps = gps_utils.format_gps_pair(
             exif_data.get("GPSLatitude"), exif_data.get("GPSLatitudeRef"),
@@ -455,6 +468,19 @@ class PhotoDataModel(QAbstractTableModel):
             key in user_comment.lower() for key in ["kodak", "fuji", "ilford", "portra", "tri-x"]
         ):
             photo.film_stock = user_comment
+
+        # Hide only leading legacy fields that agree with the displayed metadata.
+        # Preserve the original EXIF, conflicting values and any remaining free text.
+        notes = user_comment
+        for label, current in (("film", photo.film_stock), ("location", photo.location)):
+            part, _, rest = notes.partition("|")
+            key, _, value = part.partition(":")
+            if not current or key.strip().casefold() != label or value.strip().casefold() != current.strip().casefold():
+                break
+            if len(value.strip().splitlines()) != 1:
+                break
+            notes = rest.lstrip()
+        photo.notes = notes or None
 
     def apply_metadata_sequentially(self, metadata_list: list[dict[str, Any]]) -> int:
         """

@@ -933,7 +933,7 @@ class MainWindow(QMainWindow):
         self.info_location.setText(photo.location or "--")
         for key, value in (
             ("RollName", exif.get("TapeName")), ("FrameNumber", exif.get("ImageNumber")),
-            ("Coordinates", photo.gps), ("GPSAltitude", photo.gps_altitude), ("Notes", exif.get("UserComment")),
+            ("Coordinates", photo.gps), ("GPSAltitude", photo.gps_altitude), ("Notes", photo.notes),
         ):
             self.extra_details[key][1].setText("--" if value is None else str(value))
         raw_date = exif.get("DateTimeOriginal", "--") if photo.exif_data else "--"

@@ -95,6 +95,49 @@ def test_film(photo):
     ) == ("Film: Gold", "Gold", False)
 
 
+def test_legacy_film_display(qtbot, photo):
+    from PySide6.QtCore import Qt
+
+    f = photo()
+    film = "KODAK Gold 200"
+    tags = {"ImageDescription": film, "UserComment": "Film: " + film}
+    assert batch((f, tags))["success"] == 1
+    original = Path(f).read_bytes()
+    w = MainWindow()
+    qtbot.addWidget(w)
+    m = w.model
+    m.add_photos([f])
+    m.set_exif_data(f, ExifToolWorker().read_exif_sync(f))
+    w._update_layout_factors()
+    w.table_view.selectRow(0)
+    w._refresh_inspector()
+    notes = m.index(0, m.COLUMNS.index("Notes"))
+    assert m.data(m.index(0, 10)) == w.info_film.text() == film
+    assert m.data(notes) == w.extra_details["Notes"][1].text() == "--"
+    assert m.data(notes, Qt.ItemDataRole.EditRole) == ""
+    assert not m.setData(notes, "") and not w._drafts
+    assert m.photos[0].exif_data["UserComment"] == tags["UserComment"]
+    assert Path(f).read_bytes() == original
+
+
+def test_legacy_comment_only_edit(photo):
+    f = photo()
+    m = model(f)
+    m.set_exif_data(f, {"UserComment": "Film: Gold | Location: 外滩 | 晴天 | 逆光"})
+    assert m.data(m.index(0, 17)) == "晴天 | 逆光"
+    changes = []
+    m.dataChangedForWrite.connect(lambda path, fields: changes.append(fields))
+    assert m.setData(m.index(0, 17), "黄昏")
+    assert batch((f, changes[0]))["success"] == 1
+    m.set_exif_data(f, ExifToolWorker().read_exif_sync(f))
+    assert [m.data(m.index(0, i)) for i in (10, 11, 17)] == ["Gold", "外滩", "黄昏"]
+    for note in ("Film: different", "Kodak | 留念", "Film: Gold\n第二行", "日落"):
+        m.set_exif_data(f, {"ImageDescription": "Gold", "UserComment": note})
+        assert m.data(m.index(0, 17)) == note
+    m.set_exif_data(f, {})
+    assert m.data(m.index(0, 17)) == "--"
+
+
 def test_multiline(photo):
     f = photo()
     batch((f, {"UserComment": "First\nSecond"}))
