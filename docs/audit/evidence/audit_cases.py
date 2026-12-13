@@ -856,3 +856,76 @@ def test_language_switch_and_activity(qtbot, monkeypatch):
     finally:
         set_language(before)
         sync_qt_language()
+
+
+def test_template_export_import_and_write(qtbot, photo, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QFileDialog
+
+    w = MainWindow()
+    qtbot.addWidget(w)
+    template = tmp_path / "胶卷.json"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(template), ""))
+    w.template_btn.click()
+    assert template.exists()
+    items = MetadataParser().parse_file(str(template))
+    assert len(items) == 2
+    assert items[0].camera_make == "Nikon" and items[1].iso == "400"
+    assert items[1].lens_model == "Nikkor 35mm f/2"
+    assert items[0].shot_date == "2026-10-01 09:30:00"
+    files = [photo(), photo("b.jpg")]
+    w.model.add_photos(files)
+    captured = []
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: (str(template), ""))
+    monkeypatch.setattr(Editor, "exec", lambda self: captured.extend(self.metadata_entries))
+    w.import_metadata()
+    assert len(captured) == 2 and not w._jobs
+    fields = [Editor._build_exif_dict(None, e) for e in captured]
+    assert all("UserComment" not in row and "GPSLatitude" not in row for row in fields)
+    assert batch(*zip(files, fields))["success"] == 2
+    assert tag(files[0], 272) == "FM2" and tag(files[1], 270) == "Kodak Portra 400"
+
+
+def test_template_null_and_zero(tmp_path):
+    f = tmp_path / "roll.json"
+    data = {"dataprism_version": 1, "defaults": {"ISO": 400, "Notes": "test"},
+            "frames": [{"ISO": 200, "Notes": None, "GPSLatitude": 0, "GPSLongitude": -10}, {}]}
+    f.write_text(json.dumps(data))
+    a, b = MetadataParser().parse_file(str(f))
+    assert a.iso == "200" and a.notes is None and b.notes == "test" and b.iso == "400"
+    assert Editor._build_exif_dict(None, a)["GPSLongitudeRef"] == "W"
+
+
+@pytest.mark.parametrize("row", [{"IS0": 400}, {"ISO": False}, {"GPSLatitude": 10},
+                                 {"DateTimeOriginal": "2026-02-30"}, {"FNumber": []}, 1])
+def test_bad_template_rows(tmp_path, row):
+    f = tmp_path / "roll.json"
+    f.write_text(json.dumps({"dataprism_version": 1, "frames": [{"ISO": 100}, row]}))
+    parser = MetadataParser()
+    with pytest.raises(ValueError, match=r"frames\[1\]"):
+        parser.parse_file(str(f))
+    assert not parser.get_entries()
+
+
+@pytest.mark.parametrize("ext", ["jsonl", "ndjson"])
+def test_json_lines(tmp_path, ext):
+    f = tmp_path / ("test." + ext)
+    parser = MetadataParser()
+    f.write_text('{"camera_make":"Nikon","ISO":100}\n\n{"Film":"Gold"}', encoding="utf-8-sig")
+    a, b = parser.parse_file(str(f))
+    assert a.camera_make == "Nikon" and b.film_stock == "Gold"
+    f.write_text('{"Model":"A"}\n\n{"Model":"B","Model":"C"}')
+    with pytest.raises(ValueError, match="3"):
+        parser.parse_file(str(f))
+    assert not parser.get_entries()
+
+
+def test_tsv_and_single_json(tmp_path):
+    f = tmp_path / "table.tsv"
+    f.write_text("Model\tISO\tNotes\nFM2\t400\t1,2,3\n", encoding="utf8")
+    row = MetadataParser().parse_file(str(f))[0]
+    assert row.notes == "1,2,3" and row.camera_model == "FM2"
+    assert Editor._smart_match_header(None, "镜头型号") == "LensModel"
+    f = tmp_path / "photo.json"
+    f.write_text('{"camera_make":"Nikon","lens_make":"Zeiss","Model":"FM2"}')
+    row = MetadataParser().parse_file(str(f))[0]
+    assert row.camera_make == "Nikon" and row.lens_make == "Zeiss" and not row.lens_model

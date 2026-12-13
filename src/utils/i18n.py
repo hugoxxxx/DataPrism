@@ -19,7 +19,7 @@ class TranslationManager:
         self.current_lang = self._detect_system_language()
         self.translations: dict[str, dict[str, str]] = {
             "Images (*.jpg *.jpeg *.png *.tif *.tiff *.dng)": {"zh": "图片 (*.jpg *.jpeg *.png *.tif *.tiff *.dng)", "en": "Images (*.jpg *.jpeg *.png *.tif *.tiff *.dng)"},
-            "Metadata Files (*.json *.csv *.txt)": {"zh": "元数据文件 (*.json *.csv *.txt)", "en": "Metadata Files (*.json *.csv *.txt)"},
+            "Metadata Files (*.json *.jsonl *.ndjson *.csv *.tsv *.txt)": {"zh": "元数据文件 (*.json *.jsonl *.ndjson *.csv *.tsv *.txt)", "en": "Metadata Files (*.json *.jsonl *.ndjson *.csv *.tsv *.txt)"},
             "Initiating batch metadata write...": {"zh": "正在批量写入元数据…", "en": "Writing metadata…"},
             "Settings updated": {"zh": "设置已保存", "en": "Settings saved"},
             "Reading EXIF data...": {"zh": "正在读取 EXIF 数据…", "en": "Reading EXIF data…"},
@@ -120,6 +120,19 @@ class TranslationManager:
             "An unexpected error occurred. See the log for details.": {"zh": "程序发生意外错误，详情已记录到日志。", "en": "An unexpected error occurred. See the log for details."},
             "Import failed": {"zh": "导入失败", "en": "Import failed"},
             "Details in log": {"zh": "详情见日志", "en": "See log for details"},
+            "Save JSON template": {"zh": "另存 JSON 模板", "en": "Save JSON template"},
+            "JSON template saved": {"zh": "JSON 模板已保存", "en": "JSON template saved"},
+            "Choose a filename ending in .json": {"zh": "请使用以 .json 结尾的文件名", "en": "Choose a filename ending in .json"},
+            "Edit the example, then import it in photo order.": {"zh": "按照片顺序填写示例，再通过“导入元数据”打开。", "en": "Edit the example, then import it in photo order."},
+            "Expected one photo object": {"zh": "需要一条照片对象记录", "en": "Expected one photo object"},
+            "No recognized metadata fields": {"zh": "没有可识别的元数据字段", "en": "No recognized metadata fields"},
+            "Line {line}: {error}": {"zh": "第 {line} 行：{error}", "en": "Line {line}: {error}"},
+            "Unsupported DataPrism template version": {"zh": "不支持此 DataPrism 模板版本", "en": "Unsupported DataPrism template version"},
+            "Expected a nonempty frames array": {"zh": "frames 必须为非空数组", "en": "Expected a nonempty frames array"},
+            "Unknown template field: {field}": {"zh": "未知的模板字段：{field}", "en": "Unknown template field: {field}"},
+            "Provide both latitude and longitude": {"zh": "请同时提供纬度和经度", "en": "Provide both latitude and longitude"},
+            "Expected text or a number": {"zh": "请填写文本或数字", "en": "Expected text or a number"},
+            "Duplicate JSON field: {field}": {"zh": "JSON 字段重复：{field}", "en": "Duplicate JSON field: {field}"},
             # UI Elements / UI 元素
             "Imported Photos": {"zh": "已导入照片", "en": "Imported Photos"},
             "Browse files…": {"zh": "添加照片...", "en": "Add Photos..."},

@@ -20,6 +20,27 @@ DataPrism is a tool for managing photo EXIF metadata (元数据管理工具). It
 - **Bilingual / 双语界面**: Full support for English and Simplified Chinese (完整支持中英文界面).
 - **Core Stability / 核心稳定性**: Improved ExifTool robustness and parsing accuracy (增强了 ExifTool 的鲁棒性及元数据解析精度).
 
+## 元数据导入 / Metadata import
+
+1. 在左侧点击「另存 JSON 模板」，或使用[示例文件](src/resources/DataPrism-template.json)。示例有两条虚构记录，请先替换器材、胶卷和拍摄参数。 / Choose **Save JSON template** and replace the two example records with your own data.
+2. 保留 `dataprism_version` 为数字 `1`。`defaults` 是整卷共用字段，`frames` 中每个对象对应一张照片。省略字段会继承默认值，显式填写 `null` 或空字符串会跳过该字段，保留照片原值。 / Omitted fields inherit defaults. Explicit null or empty strings skip the field without clearing EXIF.
+3. 添加照片，点击「导入元数据」，核对照片与记录顺序、匹配数量和预览，再确认写入。模板按顺序匹配，不根据文件名或时间自动对齐。 / Add photos, import metadata and verify order, count and preview before confirming. Matching follows the displayed order.
+
+| 模板字段 / Fields | 填写方式 / Values |
+| --- | --- |
+| `Make`, `Model`, `LensMake`, `LensModel` | 相机和镜头的品牌、型号 / Camera and lens make and model |
+| `Film`, `Notes` | 胶卷写入 ImageDescription，备注写入 UserComment / Film description and separate comment |
+| `ISO`, `FNumber`, `ExposureTime` | 例如 `400`、`2.8`、`"1/125"` / ISO, aperture and shutter speed |
+| `FocalLength`, `FocalLengthIn35mmFormat` | 实际焦距和 35 mm 等效焦距，单位为毫米 / Actual and equivalent focal lengths in mm |
+| `DateTimeOriginal` | `"2026-10-01 09:30:00"` |
+| `GPSLatitude`, `GPSLongitude` | 同时填写或同时省略。南纬、西经用负数 / Supply both coordinates. South and west are negative. |
+
+[TSV 表格示例](docs/import-examples/frames.tsv) · [JSONL 示例](docs/import-examples/frames.jsonl)
+
+模板使用 UTF-8，字段名区分大小写。报错中的 `frames[0]` 指第一张。普通 JSON 支持单条对象、数组以及原有的胶卷日志结构。JSONL 和 NDJSON 每个非空行放一个独立照片对象，不能把带整卷默认值的模板拆成多行记录。CSV、TSV 和分隔文本 TXT 在首行填写列名，可在导入界面修改映射。Excel 工作簿请先另存为 UTF-8 CSV 或 TSV。
+
+Use UTF-8 and exact template field names. Ordinary JSON can contain a single photo, an array or an existing film log. JSONL and NDJSON take one photo object per nonblank line. CSV, TSV and delimited TXT use a header row and editable column mapping. Export Excel workbooks to UTF-8 CSV or TSV first.
+
 ## v1.3.0 · 自动调度 / Automatic scheduling
 
 - 程序根据批次规模、CPU、可用内存、最大文件和相似批次吞吐量选择 1–4 个 ExifTool 进程，忽略旧配置中的 `worker_threads`。缩略图单独调度。 / DataPrism chooses 1–4 ExifTool processes automatically and schedules previews separately.

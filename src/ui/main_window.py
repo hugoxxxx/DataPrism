@@ -5,6 +5,7 @@ Main window of DataPrism with macOS aesthetics
 DataPrism 的主窗口，采用 macOS 美学设计
 """
 
+import json
 import os
 from collections import OrderedDict, deque
 from pathlib import Path
@@ -34,7 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from src import __version__
-from src.core.config import get_config
+from src.core.config import get_config, save_json
 from src.core.exif_worker import ExifToolWorker
 from src.core.metadata_parser import MetadataParser
 from src.core.photo_model import PhotoDataModel
@@ -154,6 +155,10 @@ class MainWindow(QMainWindow):
         self.json_import_btn.setStyleSheet(StyleManager.get_button_style())
         self.json_import_btn.clicked.connect(self.import_metadata)
         left_layout.addWidget(self.json_import_btn)
+        self.template_btn = QPushButton()
+        self.template_btn.setStyleSheet(StyleManager.get_button_style("ghost"))
+        self.template_btn.clicked.connect(self.save_metadata_template)
+        left_layout.addWidget(self.template_btn)
         
         left_layout.addSpacing(2)
         
@@ -1090,6 +1095,8 @@ class MainWindow(QMainWindow):
         # Update sidebar / 更新侧边栏
         self.sidebar_title.setText(tr("Quick Write"))
         self.json_import_btn.setText(tr("Import Metadata"))
+        self.template_btn.setText(tr("Save JSON template"))
+        self.template_btn.setToolTip(tr("Edit the example, then import it in photo order."))
         self.refresh_btn.setText(tr("Refresh EXIF"))
         
         self.quick_camera_make.setPlaceholderText(tr("Camera Make"))
@@ -1151,6 +1158,22 @@ class MainWindow(QMainWindow):
         # 刷新当前选中项显示
         self._refresh_inspector()
     
+    def save_metadata_template(self):
+        """Export a fresh example without reading the user's photos."""
+        name = "DataPrism-template.json"
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save JSON template"), name, "JSON (*.json)")
+        if not path:
+            return
+        if not path.lower().endswith(".json"):
+            QMessageBox.warning(self, tr("Save JSON template"), tr("Choose a filename ending in .json"))
+            return
+        try:
+            source = Path(get_resource_path("src/resources/" + name))
+            save_json(Path(path), json.loads(source.read_text(encoding="utf8")))
+            self.add_log("JSON template saved", path=path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Save JSON template"), tr("Save failed: {error}", error=exc))
+
     def import_metadata(self):
         """Import metadata from JSON/CSV/TXT and show editor dialog / 从 JSON/CSV/TXT 导入元数据并显示编辑对话框"""
         # Check if photos are imported / 检查是否已导入照片
@@ -1171,7 +1194,7 @@ class MainWindow(QMainWindow):
             self,
             tr("Select metadata file"),
             last_path,
-            tr("Metadata Files (*.json *.csv *.txt)")
+            tr("Metadata Files (*.json *.jsonl *.ndjson *.csv *.tsv *.txt)")
         )
         
         if not file_path:
@@ -1183,7 +1206,7 @@ class MainWindow(QMainWindow):
         try:
             # Check file type and parse accordingly
             # 根据文件类型选择解析方式
-            if file_path.lower().endswith(('.csv', '.txt')):
+            if file_path.lower().endswith(('.csv', '.tsv', '.txt')):
                 from src.core.csv_parser import CSVParser
                 
                 # Parse CSV file
@@ -1237,8 +1260,6 @@ class MainWindow(QMainWindow):
             editor.deleteLater()
                 
         except Exception as e:
-            import json
-
             logger.exception("Metadata import failed")
             if isinstance(e, json.JSONDecodeError):
                 detail = tr("Invalid JSON at line {line}, column {col}", line=e.lineno, col=e.colno)

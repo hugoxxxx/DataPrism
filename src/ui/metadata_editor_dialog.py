@@ -473,6 +473,15 @@ class MetadataEditorDialog(QDialog):
 
     def _smart_match_header(self, header: str) -> str:
         h = header.lower().strip()
+        chinese = {
+            "相机品牌": "Make", "相机型号": "Model", "镜头品牌": "LensMake", "镜头型号": "LensModel",
+            "光圈": "FNumber", "快门": "ExposureTime", "快门速度": "ExposureTime", "感光度": "ISO",
+            "焦距": "FocalLength", "等效焦距": "FocalLengthIn35mmFormat", "胶卷": "Film",
+            "胶卷型号": "Film", "备注": "Notes", "拍摄时间": "DateTimeOriginal", "拍摄日期": "DateTimeOriginal",
+            "日期": "DateTimeOriginal", "经度": "GPSLongitude", "纬度": "GPSLatitude",
+        }
+        if h in chinese:
+            return chinese[h]
         exact = {key.lower(): key for key in (
             "Make", "Model", "LensModel", "LensMake", "ExposureTime", "FNumber",
             "FocalLength", "FocalLengthIn35mmFormat", "Notes", "ISO", "DateTimeOriginal",

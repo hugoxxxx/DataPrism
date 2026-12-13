@@ -42,7 +42,7 @@ class CSVParser:
         if not text.strip():
             return [], []
         first = text.splitlines()[0]
-        self.delimiter = max(",\t;", key=first.count)
+        self.delimiter = "\t" if Path(self.file_path).suffix.lower() == ".tsv" else max(",\t;", key=first.count)
         reader = csv.reader(io.StringIO(text, newline=""), delimiter=self.delimiter, strict=True)
         self.headers = [h.strip() for h in next(reader)]
         if not all(self.headers) or len(set(self.headers)) != len(self.headers):

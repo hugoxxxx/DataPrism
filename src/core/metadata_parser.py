@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Universal metadata parser for JSON/CSV/TXT formats
-通用元数据解析器，支持 JSON/CSV/TXT 格式
+Universal metadata parser for JSON/JSONL/NDJSON/CSV/TSV/TXT formats
+通用元数据解析器，支持 JSON/JSONL/NDJSON/CSV/TSV/TXT 格式
 """
 
 import json
 import logging
+import math
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -16,6 +17,7 @@ from typing import Any
 from src.core.csv_parser import CSVParser
 from src.utils import gps_utils
 from src.utils.i18n import tr
+from src.utils.validators import MetadataValidator
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +46,8 @@ class MetadataEntry:
 
 class MetadataParser:
     """
-    Universal parser for JSON/CSV/TXT metadata files
-    JSON/CSV/TXT 元数据文件的通用解析器
+    Universal parser for JSON/JSONL/NDJSON/CSV/TSV/TXT metadata files
+    JSON/JSONL/NDJSON/CSV/TSV/TXT 元数据文件的通用解析器
     """
     
     def __init__(self):
@@ -63,17 +65,110 @@ class MetadataParser:
         Returns:
             List of MetadataEntry / MetadataEntry 列表
         """
+        self.entries = []
         file_ext = Path(file_path).suffix.lower()
         
         if file_ext == '.json':
             return self._parse_json(file_path)
-        elif file_ext == '.csv':
+        elif file_ext in (".jsonl", ".ndjson"):
+            return self._parse_json_lines(file_path)
+        elif file_ext in (".csv", ".tsv"):
             return self._parse_csv(file_path)
         elif file_ext == '.txt':
             return self._parse_txt(file_path)
         else:
             raise ValueError(tr("Unsupported format: {ext}", ext=file_ext))
     
+    @staticmethod
+    def _unique_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(tr("Duplicate JSON field: {field}", field=key))
+            result[key] = value
+        return result
+
+    def _parse_json_lines(self, file_path: str) -> list[MetadataEntry]:
+        """One object per physical line. Never skip malformed records."""
+        entries = []
+        with open(file_path, encoding="utf-8-sig") as stream:
+            for line_no, line in enumerate(stream, 1):
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line, object_pairs_hook=self._unique_keys)
+                    if not isinstance(row, dict) or "dataprism_version" in row:
+                        raise ValueError(tr("Expected one photo object"))
+                    entry = self._parse_entry(row)
+                    if not any(vars(entry).values()):
+                        raise ValueError(tr("No recognized metadata fields"))
+                    entries.append(entry)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(tr("Invalid JSON at line {line}, column {col}",
+                                        line=line_no, col=exc.colno)) from exc
+                except (ValueError, TypeError, OverflowError) as exc:
+                    raise ValueError(tr("Line {line}: {error}", line=line_no, error=exc)) from exc
+        self.entries = entries
+        return entries
+
+    def _parse_template(self, data: dict) -> list[MetadataEntry]:
+        """Versioned DataPrism roll. Only the documented tags are accepted."""
+        version = data["dataprism_version"]
+        if type(version) is not int or version != 1:
+            raise ValueError(tr("Unsupported DataPrism template version"))
+        frames = data.get("frames")
+        if not isinstance(frames, list) or not frames:
+            raise ValueError(tr("Expected a nonempty frames array"))
+        extra = set(data) - {"dataprism_version", "defaults", "frames"}
+        if extra:
+            raise ValueError(tr("Unknown template field: {field}", field=sorted(extra)[0]))
+        defaults = self._template_fields(data.get("defaults", {}), "defaults")
+        entries = []
+        for index, row in enumerate(frames):
+            label = f"frames[{index}]"
+            fields = defaults | self._template_fields(row, label)
+            fields = {k: v for k, v in fields.items() if v is not None}
+            try:
+                if not fields:
+                    raise ValueError(tr("No recognized metadata fields"))
+                if ("GPSLatitude" in fields) != ("GPSLongitude" in fields):
+                    raise ValueError(tr("Provide both latitude and longitude"))
+                entries.append(self._parse_entry(fields))
+            except ValueError as exc:
+                raise ValueError(f"{label}: {exc}") from exc
+        return entries
+
+    @staticmethod
+    def _template_fields(row, label: str) -> dict[str, str | None]:
+        if not isinstance(row, dict):
+            raise ValueError(f"{label}: " + tr("Expected one photo object"))
+        allowed = {"Make", "Model", "LensMake", "LensModel", "FocalLength",
+                   "FocalLengthIn35mmFormat", "Film", "ISO", "FNumber", "ExposureTime",
+                   "DateTimeOriginal", "GPSLatitude", "GPSLongitude", "Notes"}
+        result: dict[str, str | None] = {}
+        for key, value in row.items():
+            if key not in allowed:
+                raise ValueError(f"{label}: " + tr("Unknown template field: {field}", field=key))
+            if value is None:
+                result[key] = None
+                continue
+            if type(value) not in (str, int, float) or (isinstance(value, float) and not math.isfinite(value)):
+                raise ValueError(f"{label}.{key}: " + tr("Expected text or a number"))
+            text = str(value).strip()
+            if not text:
+                result[key] = None
+                continue
+            try:
+                if key in ("GPSLatitude", "GPSLongitude"):
+                    try:
+                        gps_utils.coordinate(text, None, "NS" if key == "GPSLatitude" else "EW")
+                    except ValueError as exc:
+                        raise ValueError(tr("Invalid GPS coordinates")) from exc
+                result[key] = MetadataValidator.normalize_fields({key: text})[key]
+            except ValueError as exc:
+                raise ValueError(f"{label}.{key}: {exc}") from exc
+        return result
+
     def _parse_json(self, file_path: str) -> list[MetadataEntry]:
         """
         Parse JSON metadata file / 解析 JSON 元数据文件
@@ -85,17 +180,21 @@ class MetadataParser:
             with open(file_path, 'r', encoding='utf-8-sig') as f:
                 content = f.read()
                 try:
-                    data = json.loads(content)
+                    data = json.loads(content, object_pairs_hook=self._unique_keys)
                 except json.JSONDecodeError:
                     # 保留字符串中的 URL / Strip comments only outside quoted strings.
                     quoted = r'"(?:\\.|[^"\\])*"'
                     def keep_string(m):
                         return m[0] if m[0].startswith('"') else ""
                     clean = re.sub(quoted + r"|//[^\r\n]*", keep_string, content)
-                    data = json.loads(re.sub(quoted + r"|,(?=\s*[}\]])", keep_string, clean))
+                    data = json.loads(re.sub(quoted + r"|,(?=\s*[}\]])", keep_string, clean), object_pairs_hook=self._unique_keys)
             
             self.entries = []
             
+            if isinstance(data, dict) and "dataprism_version" in data:
+                self.entries = self._parse_template(data)
+                return self.entries
+
             # Support context inheritance (e.g., top-level film stock, date)
             context = {}
             if isinstance(data, dict):
@@ -128,12 +227,20 @@ class MetadataParser:
                         logger.info("[DEBUG] Auto-detected metadata array via deep probe")
 
                 if not entries_data:
+                    if not any(isinstance(v, list) for v in data.values()):
+                        single = self._parse_entry(data)
+                        if any(vars(single).values()):
+                            self.entries = [single]
+                            return self.entries
                     raise ValueError(tr("Unknown JSON structure: Could not find metadata list"))
             else:
                 raise ValueError(tr("JSON must be array or object"))
             
             # Parse entries / 解析条目
             logger.info(f"[DEBUG] Starting to parse {len(entries_data)} entries...")
+            for idx, entry in enumerate(entries_data):
+                if not isinstance(entry, dict):
+                    raise ValueError(f"[{idx}]: " + tr("Expected one photo object"))
             self.entries = [self._parse_entry(entry, context) for entry in entries_data]
             logger.info(f"[DEBUG] Finished parsing. Total entries: {len(self.entries)}")
             
@@ -316,11 +423,11 @@ class MetadataParser:
         # Support both Lightme format and EXIF field names (Lightroom, etc.)
         # Make MUST NOT be in camera_fields, otherwise it overwrites Model if Model is missing or checked later
         camera_fields = ['camera_model', 'Model', 'camera', 'body', 'camera_body', 'camera_name']
-        lens_fields = ['lens', 'lensmodel', 'lens_model', 'LensModel', 'LensMake', 'lens_name', 'optic']
+        lens_fields = ['lens', 'lensmodel', 'lens_model', 'LensModel', 'lens_name', 'optic']
         aperture_fields = ['aperture', 'f_stop', 'f-stop', 'fnumber', 'FNumber', 'MaxApertureValue', 'f_number']
         shutter_fields = ['shutter_speed', 'shutter', 'shutterspeed', 'exposure_time', 'exposuretime', 'ExposureTime']
         iso_fields = ['iso', 'sensitivity', 'ISO', 'ISOSpeed', 'speed', 'film_speed', 'film_rating']
-        film_fields = ['film', 'film_stock', 'filmstock', 'emulsion', 'Description', 'ReelName', 'SpectralSensitivity', 'film_type']
+        film_fields = ['film', 'Film', 'film_stock', 'filmstock', 'emulsion', 'Description', 'ReelName', 'SpectralSensitivity', 'film_type']
         focal_fields = ['focal_length', 'focallength', 'focal', 'FocalLength']
         focal_35mm_fields = ['focal_length_35mm', 'focal35mm', '35mm_focal', 'FocalLengthIn35mmFormat']
         timestamp_fields = ['timestamp', 'date', 'time', 'datetime', 'DateTimeOriginal', 'shot_time', 'shooting_date', 'create_time', 'created_at']
@@ -345,13 +452,17 @@ class MetadataParser:
             return None
 
         # Extract fields / 提取字段
-        metadata.camera_make = entry.get('Make', '') or entry.get('Manufacturer', '') or metadata.camera_make
+        make = extract_val(["Make", "Manufacturer", "camera_make"], entry)
+        if make:
+            metadata.camera_make = str(make)
         
         val = extract_val(camera_fields, entry)
         if val: metadata.camera_model = str(val)
 
         # Split Lens Make and Model
-        metadata.lens_make = entry.get('LensMake', '') or metadata.lens_make
+        lens_make = extract_val(["LensMake", "lens_make"], entry)
+        if lens_make:
+            metadata.lens_make = str(lens_make)
         val = extract_val(lens_fields, entry)
         if val: metadata.lens_model = str(val)
         

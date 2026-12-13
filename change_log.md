@@ -2,6 +2,7 @@
 
 ## [1.3.0] 2026-12-13 · 自动并发与写入加速 / Adaptive concurrency
 
+- 新增可另存的 [JSON 胶卷模板](src/resources/DataPrism-template.json)，支持整卷默认值、逐张覆盖及字段校验。支持 TSV、JSONL、NDJSON、单条 JSON 和常用中文表头。 / Added a JSON roll template with defaults and per-photo overrides, TSV, JSON Lines, single-object JSON and Chinese column matching.
 - 调整三栏界面、选中状态和批量写入按钮。照片详情支持滚动，操作记录可收起。 / Updated the three-pane layout, selection feedback and write actions. Photo details scroll and activity can be collapsed.
 - 补齐中英文提示、列映射和设置文案，切换语言时同步更新表头、操作记录和 Qt 标准按钮。保存语言偏好，保留原始文件名、导入列名和字段值。 / Localize mapping, settings and messages. Language changes persist and update headers, activity and standard Qt buttons. Original filenames, source headers and metadata values stay unchanged.
 - 沿用逐文件参数与 `-execute`，通过 `-stay_open` 复用 ExifTool。自动调度替代手动线程数，空闲 30 秒后只保留一个通道。 / Reuse ExifTool processes, choose concurrency automatically and retire extra channels after 30 idle seconds.

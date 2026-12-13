@@ -30,3 +30,7 @@ The Windows benchmark covers synthetic JPEGs only. Timings include readback and 
 - 检查主窗口空列表、选中状态、设置、列映射和小窗口布局。使用项目样图的只读副本和模拟元数据。中英文 EXE 启动和 wheel 安装启动均通过。
 - 补齐 43 个文案键以及箭头符号。测试覆盖静态翻译键、插值字段、中英文切换、标准确认按钮、日志重译和设置存储值。原始 CSV 列名、照片内容、技术标识及系统文件选择器不强制翻译。
 - The UI revision passed 83 checks and both language launch checks. The benchmark table predates the UI change. Pyright now reports no diagnostics.
+
+## 元数据模板复测 / Metadata template follow-up
+
+94 项测试通过，src 语句覆盖率 71%。另存 JSON 模板后从界面重新导入，使用内置 ExifTool 向两张临时 JPEG 写入并回读。验证默认参数、逐张覆盖、空值跳过、零度坐标、模板字段错误、重复键和 JSONL 坏行定位。表格示例经过界面列名匹配及转换，和 JSON 模板、JSONL 的写入字段对照。测试未使用用户照片。
