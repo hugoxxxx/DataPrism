@@ -7,9 +7,10 @@ DataPrism 样式管理器 - 高端影像工作站设计系统
 
 import json
 import os
-from typing import Dict, Any
+from typing import Any
 
 from src.utils.resource_mgr import get_resource_path
+
 
 class StyleManager:
     """
@@ -17,7 +18,7 @@ class StyleManager:
     解耦的样式管理器，支持从外部 JSON 加载主题。
     """
     
-    _theme: Dict[str, Any] = {}
+    _theme: dict[str, Any] = {}
     
     @classmethod
     def load_theme(cls, theme_name: str = "studio_dark"):
@@ -69,48 +70,6 @@ class StyleManager:
         if not cls._theme: cls.load_theme()
         return cls._theme.get("typography", {}).get(key, "12px")
 
-    # --- Dynamic Tier Accessors for backward compatibility ---
-    # These map the old static constants to the new theme JSON values
-    
-    @classmethod
-    def _get_val(cls, cat: str, key: str, default: str) -> str:
-        if not cls._theme: cls.load_theme()
-        return cls._theme.get(cat, {}).get(key, default)
-
-    # Colors
-    @property
-    def COLOR_BG_MAIN(cls): return cls._get_val("colors", "bg_main", "#101012")
-    @property
-    def COLOR_BG_CARD(cls): return cls._get_val("colors", "bg_card", "#1A1A1C")
-    @property
-    def COLOR_BG_SIDEBAR(cls): return cls._get_val("colors", "bg_sidebar", "#09090A")
-    @property
-    def COLOR_ACCENT(cls): return cls._get_val("colors", "accent", "#D15400")
-    @property
-    def COLOR_TEXT_PRIMARY(cls): return cls._get_val("colors", "text_primary", "#E0E0E0")
-    @property
-    def COLOR_TEXT_SECONDARY(cls): return cls._get_val("colors", "text_secondary", "#A8A8AB")
-    @property
-    def COLOR_BORDER(cls): return cls._get_val("colors", "border", "#252528")
-
-    # Typography
-    @property
-    def FONT_FAMILY_MAIN(cls): return cls._get_val("typography", "family_main", '"Inter", sans-serif')
-    @property
-    def FONT_FAMILY_MONO(cls): return cls._get_val("typography", "family_mono", '"JetBrains Mono", monospace')
-    @property
-    def FONT_SIZE_BODY(cls): return cls._get_val("typography", "size_body", "13px")
-    @property
-    def FONT_SIZE_SMALL(cls): return cls._get_val("typography", "size_small", "12px")
-    @property
-    def FONT_SIZE_TINY(cls): return cls._get_val("typography", "size_tiny", "11px")
-    @property
-    def FONT_SIZE_LCD(cls): return cls._get_val("typography", "size_lcd", "24px")
-
-    # Hack to make them work as class attributes (using meta-style or just defining them as class methods for now)
-    # Since we can't easily use @property on a class without a metaclass in pure Python < 3.9, 
-    # and to keep it simple, let's just use regular class attributes that we update in load_theme.
-    
     # Static fallbacks for initialization
     COLOR_BG_MAIN = "#101012"
     COLOR_BG_CARD = "#1A1A1C"

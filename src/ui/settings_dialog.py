@@ -5,14 +5,25 @@ Settings Dialog for DataPrism
 DataPrism 设置对话框
 """
 
-from PySide6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, 
-    QLineEdit, QSpinBox, QCheckBox, QPushButton, QFormLayout, QFileDialog, QWidget, QComboBox
-)
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
 from src.core.config import get_config
-from src.utils.i18n import tr
 from src.ui.style_manager import StyleManager
+from src.utils.i18n import tr
 
 
 class SettingsDialog(QDialog):
@@ -177,9 +188,6 @@ class SettingsDialog(QDialog):
         right_form.setSpacing(12)
         right_form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
 
-        self.auto_save_check = QCheckBox(tr("Auto Save Changes"))
-        self.auto_save_check.setStyleSheet(checkbox_style)
-        right_form.addRow(*create_form_row("", self.auto_save_check, "Automatically save changes to config.json"))
         
         self.confirm_exit_check = QCheckBox(tr("Confirm on Exit"))
         self.confirm_exit_check.setStyleSheet(checkbox_style)
@@ -247,7 +255,6 @@ class SettingsDialog(QDialog):
         self.exiftool_path_edit.setText(self.config.get('exiftool_path', 'exiftool'))
         self.timeout_spin.setValue(self.config.get('exiftool_timeout', 30))
         self.threads_spin.setValue(self.config.get('worker_threads', 2))
-        self.auto_save_check.setChecked(self.config.get('auto_save', False))
         self.confirm_exit_check.setChecked(self.config.get('confirm_on_exit', True))
         self.show_completion_check.setChecked(self.config.get('show_completion_dialog', True))
         self.overwrite_original_check.setChecked(self.config.get('overwrite_original', True))
@@ -266,13 +273,21 @@ class SettingsDialog(QDialog):
         self.config.set('exiftool_path', self.exiftool_path_edit.text(), save_immediately=False)
         self.config.set('exiftool_timeout', self.timeout_spin.value(), save_immediately=False)
         self.config.set('worker_threads', self.threads_spin.value(), save_immediately=False)
-        self.config.set('auto_save', self.auto_save_check.isChecked(), save_immediately=False)
         self.config.set('confirm_on_exit', self.confirm_exit_check.isChecked(), save_immediately=False)
         self.config.set('show_completion_dialog', self.show_completion_check.isChecked(), save_immediately=False)
         self.config.set('overwrite_original', self.overwrite_original_check.isChecked(), save_immediately=False)
         self.config.set('preserve_modify_date', self.preserve_date_check.isChecked(), save_immediately=False)
-        self.config.set('portable_mode', self.portable_mode_check.isChecked(), save_immediately=False)
+
         self.config.set('log_max_size_mb', self.log_size_spin.value(), save_immediately=False)
         self.config.set('log_backup_count', self.log_backups_spin.value(), save_immediately=False)
-        self.config.set('log_level', self.log_level_combo.currentText(), save_immediately=True)
+        self.config.set('log_level', self.log_level_combo.currentText(), save_immediately=False)
+        try:
+            self.config.set("portable_mode", self.portable_mode_check.isChecked(), False)
+            if not self.config.save():
+                raise OSError(self.config.config_file)
+        except OSError as exc:
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.warning(self, tr("Settings"), f"保存失败 / Save failed: {exc}")
+            return
+        self.config.configure_logging()
         self.accept()

@@ -6,10 +6,10 @@ Lightme/Logbook 胶片记录文件的 JSON 解析器
 """
 
 import json
-from typing import List, Dict, Any, Optional
+import logging
 from dataclasses import dataclass
 from datetime import datetime
-import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -21,28 +21,28 @@ class FilmLogEntry:
     JSON 中的单条胶片记录
     """
     # Core fields / 核心字段
-    timestamp: Optional[datetime] = None  # Shot time / 拍摄时间
-    frame_number: Optional[int] = None  # Frame number on roll / 胶卷帧编号
+    timestamp: datetime | None = None  # Shot time / 拍摄时间
+    frame_number: int | None = None  # Frame number on roll / 胶卷帧编号
     
     # Camera & Lens / 相机与镜头
-    camera: Optional[str] = None  # e.g., "Hasselblad 503CX"
-    lens: Optional[str] = None  # e.g., "Carl Zeiss Planar 80mm f/2.8"
+    camera: str | None = None  # e.g., "Hasselblad 503CX"
+    lens: str | None = None  # e.g., "Carl Zeiss Planar 80mm f/2.8"
     
     # Exposure / 曝光参数
-    aperture: Optional[str] = None  # e.g., "2.8"
-    shutter_speed: Optional[str] = None  # e.g., "1/125"
-    iso: Optional[str] = None  # e.g., "400"
+    aperture: str | None = None  # e.g., "2.8"
+    shutter_speed: str | None = None  # e.g., "1/125"
+    iso: str | None = None  # e.g., "400"
     
     # Film Stock / 胶片型号
-    film_stock: Optional[str] = None  # e.g., "Kodak Portra 400"
+    film_stock: str | None = None  # e.g., "Kodak Portra 400"
     
     # Optional fields / 可选字段
-    focal_length: Optional[str] = None
-    notes: Optional[str] = None
-    location: Optional[str] = None
+    focal_length: str | None = None
+    notes: str | None = None
+    location: str | None = None
     
     # Raw JSON for custom fields / 原始 JSON 用于自定义字段
-    raw_data: Dict[str, Any] = None
+    raw_data: dict[str, Any] | None = None
 
 
 class FilmLogParser:
@@ -53,9 +53,9 @@ class FilmLogParser:
     
     def __init__(self):
         """Initialize parser / 初始化解析器"""
-        self.entries: List[FilmLogEntry] = []
+        self.entries: list[FilmLogEntry] = []
     
-    def parse_file(self, file_path: str) -> List[FilmLogEntry]:
+    def parse_file(self, file_path: str) -> list[FilmLogEntry]:
         """
         Parse JSON file and extract film log entries
         解析 JSON 文件并提取胶片记录
@@ -100,7 +100,7 @@ class FilmLogParser:
             logger.error(f"Error parsing JSON: {e}")
             raise
     
-    def _parse_entry(self, entry: Dict[str, Any]) -> FilmLogEntry:
+    def _parse_entry(self, entry: dict[str, Any]) -> FilmLogEntry:
         """
         Parse single JSON entry
         解析单个 JSON 条目
@@ -128,10 +128,10 @@ class FilmLogParser:
                     ]:
                         try:
                             # Handle T separator / 处理 T 分隔符
-                            clean_ts = ts_str.replace('T', ' ')
+                            clean_ts = str(ts_str).replace('T', ' ')
                             log_entry.timestamp = datetime.strptime(clean_ts, fmt)
                             break
-                        except:
+                        except ValueError:
                             continue
                     if log_entry.timestamp is None and isinstance(ts_str, (int, float)):
                         # Unix timestamp / Unix 时间戳
@@ -146,8 +146,8 @@ class FilmLogParser:
             if field in entry:
                 try:
                     log_entry.frame_number = int(entry[field])
-                except:
-                    pass
+                except (TypeError, ValueError):
+                    logger.warning("Invalid frame number")
                 break
         
         # Parse camera / 解析相机
@@ -205,6 +205,6 @@ class FilmLogParser:
         
         return log_entry
     
-    def get_entries(self) -> List[FilmLogEntry]:
+    def get_entries(self) -> list[FilmLogEntry]:
         """Get parsed entries / 获取已解析的条目"""
         return self.entries

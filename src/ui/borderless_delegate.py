@@ -5,9 +5,9 @@ Borderless Table Delegate - Custom cell renderer for DataPrism
 无边框表格代理 - DataPrism 的自定义单元格渲染器
 """
 
-from PySide6.QtWidgets import QStyledItemDelegate, QStyle
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainter, QColor
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import QStyle, QStyledItemDelegate
 
 
 class BorderlessDelegate(QStyledItemDelegate):
@@ -67,7 +67,7 @@ class BorderlessDelegate(QStyledItemDelegate):
         try:
             font_size_str = StyleManager.t("size_tiny").replace('px', '')
             font_size = int(font_size_str)
-        except:
+        except (TypeError, ValueError):
             font_size = 11
         
         font = QFont(font_family)

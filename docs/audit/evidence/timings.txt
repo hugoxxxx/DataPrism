@@ -1,0 +1,16 @@
+size 1126901
+36 startup enq preview totalRead write maxGap cpu peakMB loaded claimed verified 0.057 0.002 0.023 0.289 0.484 0.018 0.141 81.355 351.578 36 36 36
+100 startup enq preview totalRead write maxGap cpu peakMB loaded claimed verified 0.034 0.001 0.018 0.37 0.647 0.016 0.156 92.812 363.961 100 100 100
+500 startup enq preview totalRead write maxGap cpu peakMB loaded claimed verified 0.034 0.002 0.02 1.227 1.421 0.023 0.641 107.0 377.312 500 500 500
+      500    0.006    0.000    0.011    0.000 photo_model.py:399(set_exif_data)
+traced (104832, 105991)
+traced (104932, 106091)
+traced (105032, 106191)
+size 1126901
+36 startup enq preview totalRead write maxGap cpu peakMB loaded claimed verified 0.072 0.001 0.023 0.341 0.686 0.017 0.219 81.035 351.66 36 36 36
+100 startup enq preview totalRead write maxGap cpu peakMB loaded claimed verified 0.059 0.001 0.021 0.524 0.828 0.018 0.328 92.73 362.91 100 100 100
+500 startup enq preview totalRead write maxGap cpu peakMB loaded claimed verified 0.05 0.003 0.023 1.801 1.888 0.028 0.688 110.098 378.727 500 500 500
+      500    0.006    0.000    0.011    0.000 photo_model.py:399(set_exif_data)
+traced (104832, 106055)
+traced (104932, 106155)
+traced (105032, 106255)

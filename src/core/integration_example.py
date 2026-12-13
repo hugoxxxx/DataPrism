@@ -5,13 +5,15 @@ Integration example showing how to use the architecture components
 展示如何使用架构组件的集成示例
 """
 
-from PySide6.QtCore import QThread, Qt
-from PySide6.QtWidgets import QTableView, QVBoxLayout, QWidget, QPushButton
-from src.core.photo_model import PhotoDataModel
+import logging
+
+from PySide6.QtCore import QThread
+from PySide6.QtWidgets import QPushButton, QTableView, QVBoxLayout, QWidget
+
+from src.core.app_context import AppContext
 from src.core.command_history import CommandHistory
 from src.core.exif_worker import ExifToolWorker
-from src.core.app_context import AppContext
-import logging
+from src.core.photo_model import PhotoDataModel
 
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
@@ -46,7 +48,7 @@ class PhotoDataController(QWidget):
         # Connect signals
         # 连接信号
         self.worker.progress.connect(self.on_progress)
-        self.worker.result_ready.connect(self.on_exif_loaded)
+        self.worker.read_finished.connect(self.on_exif_loaded)
         self.worker.error_occurred.connect(self.on_error)
         
         self.worker_thread.started.connect(self.on_thread_started)
@@ -153,8 +155,9 @@ if __name__ == "__main__":
     注意：这只是一个示例代码，展示了如何使用这些组件。
     在真实的应用中，应该与 MainWindow 集成。
     """
-    from PySide6.QtWidgets import QApplication
     import sys
+
+    from PySide6.QtWidgets import QApplication
     
     app = QApplication(sys.argv)
     controller = PhotoDataController()

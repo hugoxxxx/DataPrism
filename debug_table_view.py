@@ -6,12 +6,19 @@ Table View Debugger - Diagnostic tool to identify rendering issues
 """
 
 import sys
-from PySide6.QtWidgets import (QApplication, QMainWindow, QTableView, 
-                               QVBoxLayout, QWidget, QPushButton, QTextEdit,
-                               QStyleFactory)
-from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
-from PySide6.QtGui import QColor
 
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
+from PySide6.QtWidgets import (
+    QApplication,
+    QMainWindow,
+    QPushButton,
+    QTableView,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
+)
+
+ROOT_INDEX = QModelIndex()
 
 class SimpleTableModel(QAbstractTableModel):
     def __init__(self):
@@ -22,13 +29,13 @@ class SimpleTableModel(QAbstractTableModel):
             ["Cell 3-1", "Cell 3-2", "Cell 3-3", "Cell 3-4"],
         ]
     
-    def rowCount(self, parent=QModelIndex()):
+    def rowCount(self, parent: QModelIndex | QPersistentModelIndex = ROOT_INDEX):
         return len(self.data_list)
     
-    def columnCount(self, parent=QModelIndex()):
+    def columnCount(self, parent: QModelIndex | QPersistentModelIndex = ROOT_INDEX):
         return 4
     
-    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+    def data(self, index, role: int = Qt.ItemDataRole.DisplayRole):
         if role == Qt.ItemDataRole.DisplayRole:
             return self.data_list[index.row()][index.column()]
         return None
@@ -80,13 +87,13 @@ class DebugWindow(QMainWindow):
         self.info_text.append(message)
     
     def test_default_style(self):
-        QApplication.instance().setStyle(QStyleFactory.create('WindowsVista'))
+        QApplication.setStyle('WindowsVista')
         self.table.setStyleSheet("")
         self.table.setShowGrid(True)
         self.log("Test 1: Applied default Windows style with grid")
     
     def test_fusion_style(self):
-        QApplication.instance().setStyle(QStyleFactory.create('Fusion'))
+        QApplication.setStyle('Fusion')
         self.log("Test 2: Applied Fusion style")
     
     def test_no_grid(self):

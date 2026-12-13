@@ -5,8 +5,8 @@ CSV to EXIF data converter
 CSV 到 EXIF 数据转换器
 """
 
-from typing import Dict, List, Optional
 from src.core.metadata_parser import MetadataEntry
+from src.utils.gps_utils import coordinate, display
 
 
 class CSVConverter:
@@ -16,9 +16,9 @@ class CSVConverter:
     """
     
     @staticmethod
-    def convert_rows(csv_rows: List[Dict[str, str]], 
-                    mappings: Dict, 
-                    photos: List) -> List[MetadataEntry]:
+    def convert_rows(csv_rows: list[dict[str, str]],
+                    mappings: dict,
+                    photos: list) -> list[MetadataEntry]:
         """
         Convert CSV rows to MetadataEntry list, matching by row order
         将 CSV 行转换为 MetadataEntry 列表，按行序号匹配照片
@@ -34,22 +34,11 @@ class CSVConverter:
         metadata_entries = []
         
         for i, row in enumerate(csv_rows):
-            # Match by row order
-            # 按行序号匹配照片
-            if i >= len(photos):
-                break  # CSV rows exceed photo count
-            
-            photo = photos[i]
             entry = MetadataEntry()
-            
-            # Set file name for matching
-            # 设置文件名用于匹配
-            entry.file_name = photo.file_name
-            
             # Convert fields
             # 转换字段
             for csv_col, exif_field in mappings['fields'].items():
-                value = row.get(csv_col, '').strip()
+                value = (row.get(csv_col) or '').strip()
                 if not value:
                     continue
                 
@@ -63,7 +52,7 @@ class CSVConverter:
                     # 十进制 → DMS，生成 2 个 EXIF 字段
                     lat_ref = mappings['gps_refs'].get(csv_col, 'N')
                     lat_dms = CSVConverter._decimal_to_dms_display(
-                        float(value), 'lat', lat_ref
+                        value, 'lat', lat_ref
                     )
                     # Store in location field for display
                     # 存储在 location 字段用于显示
@@ -76,7 +65,7 @@ class CSVConverter:
                     # Decimal → DMS
                     lon_ref = mappings['gps_refs'].get(csv_col, 'E')
                     lon_dms = CSVConverter._decimal_to_dms_display(
-                        float(value), 'lon', lon_ref
+                        value, 'lon', lon_ref
                     )
                     # Append to location
                     if not entry.location:
@@ -108,6 +97,8 @@ class CSVConverter:
                 elif exif_field == 'Model':
                     entry.camera_model = value
                 
+                elif exif_field == 'LensMake':
+                    entry.lens_make = value
                 elif exif_field == 'LensModel':
                     entry.lens_model = value
                 
@@ -133,7 +124,7 @@ class CSVConverter:
         return result
     
     @staticmethod
-    def _decimal_to_dms_display(decimal: float, coord_type: str, direction: str) -> str:
+    def _decimal_to_dms_display(decimal: float | str, coord_type: str, direction: str) -> str:
         """
         Convert decimal degrees to DMS format for display
         十进制度数转 DMS 格式（用于显示）
@@ -146,15 +137,8 @@ class CSVConverter:
         Returns:
             "31°08'37\"N" (display format)
         """
-        decimal = abs(decimal)
-        
-        degrees = int(decimal)
-        minutes_decimal = (decimal - degrees) * 60
-        minutes = int(minutes_decimal)
-        seconds = (minutes_decimal - minutes) * 60
-        
-        return f"{degrees}°{minutes:02d}'{seconds:.0f}\"{direction}"
-    
+        return display(*coordinate(decimal, direction, "NS" if coord_type == "lat" else "EW"))
+
     @staticmethod
     def decimal_to_dms_exif(decimal: float, direction: str) -> str:
         """

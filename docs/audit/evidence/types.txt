@@ -1,0 +1,336 @@
+debug_table_view.py
+  debug_table_view.py:25:9 - error: Method "rowCount" overrides class "QAbstractItemModel" in an incompatible manner
+    Parameter 2 type mismatch: base parameter is type "QModelIndex | QPersistentModelIndex", override parameter is type "QModelIndex"
+      Type "QModelIndex | QPersistentModelIndex" is not assignable to type "QModelIndex"
+        "QPersistentModelIndex" is not assignable to "QModelIndex" (reportIncompatibleMethodOverride)
+  debug_table_view.py:28:9 - error: Method "columnCount" overrides class "QAbstractItemModel" in an incompatible manner
+    Parameter 2 type mismatch: base parameter is type "QModelIndex | QPersistentModelIndex", override parameter is type "QModelIndex"
+      Type "QModelIndex | QPersistentModelIndex" is not assignable to type "QModelIndex"
+        "QPersistentModelIndex" is not assignable to "QModelIndex" (reportIncompatibleMethodOverride)
+  debug_table_view.py:31:9 - error: Method "data" overrides class "QAbstractItemModel" in an incompatible manner
+    Parameter 3 type mismatch: base parameter is type "int", override parameter is type "ItemDataRole"
+      "int" is not assignable to "ItemDataRole" (reportIncompatibleMethodOverride)
+  debug_table_view.py:83:33 - error: Cannot access attribute "setStyle" for class "QCoreApplication"
+    Attribute "setStyle" is unknown (reportAttributeAccessIssue)
+  debug_table_view.py:83:33 - error: "setStyle" is not a known attribute of "None" (reportOptionalMemberAccess)
+  debug_table_view.py:89:33 - error: Cannot access attribute "setStyle" for class "QCoreApplication"
+    Attribute "setStyle" is unknown (reportAttributeAccessIssue)
+  debug_table_view.py:89:33 - error: "setStyle" is not a known attribute of "None" (reportOptionalMemberAccess)
+generate_test_tiffs.py
+  generate_test_tiffs.py:9:42 - error: Cannot access attribute "Format_RGB32" for class "type[QImage]"
+    Attribute "Format_RGB32" is unknown (reportAttributeAccessIssue)
+  generate_test_tiffs.py:12:8 - error: No overloads for "save" match the provided arguments (reportCallIssue)
+  generate_test_tiffs.py:12:25 - error: Argument of type "Literal['TIFF']" cannot be assigned to parameter "format" of type "bytes | bytearray | memoryview[int] | None" in function "save"
+    Type "Literal['TIFF']" is not assignable to type "bytes | bytearray | memoryview[int] | None"
+      "Literal['TIFF']" is not assignable to "bytes"
+      "Literal['TIFF']" is not assignable to "bytearray"
+      "Literal['TIFF']" is not assignable to "memoryview[int]"
+      "Literal['TIFF']" is not assignable to "None" (reportArgumentType)
+src\core\config.py
+  src\core\config.py:327:28 - error: Cannot access attribute "DEFAULT_CONFIG" for class "Config*"
+    Attribute "DEFAULT_CONFIG" is unknown (reportAttributeAccessIssue)
+src\core\csv_converter.py
+  src\core\csv_converter.py:47:19 - error: Cannot assign to attribute "file_name" for class "MetadataEntry"
+    Attribute "file_name" is unknown (reportAttributeAccessIssue)
+src\core\csv_parser.py
+  src\core\csv_parser.py:78:60 - error: Object of type "None" cannot be used as iterable value (reportOptionalIterable)
+src\core\exif_worker.py
+  src\core\exif_worker.py:48:45 - error: Expression of type "None" cannot be assigned to parameter of type "str"
+    "None" is not assignable to "str" (reportArgumentType)
+src\core\integration_example.py
+  src\core\integration_example.py:49:21 - error: Cannot access attribute "result_ready" for class "ExifToolWorker"
+    Attribute "result_ready" is unknown (reportAttributeAccessIssue)
+src\core\json_matcher.py
+  src\core\json_matcher.py:80:34 - error: "best_idx" is possibly unbound (reportPossiblyUnboundVariable)
+  src\core\json_matcher.py:190:61 - error: "date_str" is possibly unbound (reportPossiblyUnboundVariable)
+  src\core\json_matcher.py:217:27 - error: Type "dict[str, int | float]" is not assignable to return type "Dict[str, int]"
+    "float" is not assignable to "int" (reportReturnType)
+src\core\json_parser.py
+  src\core\json_parser.py:45:32 - error: Type "None" is not assignable to declared type "Dict[str, Any]"
+    "None" is not assignable to "Dict[str, Any]" (reportAssignmentType)
+src\core\metadata_parser.py
+  src\core\metadata_parser.py:348:77 - error: Expression of type "None" cannot be assigned to parameter of type "Dict[str, Any]"
+    "None" is not assignable to "Dict[str, Any]" (reportArgumentType)
+src\core\photo_model.py
+  src\core\photo_model.py:31:33 - error: Type "None" is not assignable to declared type "Dict[str, Any]"
+    "None" is not assignable to "Dict[str, Any]" (reportAssignmentType)
+  src\core\photo_model.py:77:9 - error: Method "rowCount" overrides class "QAbstractItemModel" in an incompatible manner
+    Parameter 2 type mismatch: base parameter is type "QModelIndex | QPersistentModelIndex", override parameter is type "QModelIndex"
+      Type "QModelIndex | QPersistentModelIndex" is not assignable to type "QModelIndex"
+        "QPersistentModelIndex" is not assignable to "QModelIndex" (reportIncompatibleMethodOverride)
+  src\core\photo_model.py:81:9 - error: Method "columnCount" overrides class "QAbstractItemModel" in an incompatible manner
+    Parameter 2 type mismatch: base parameter is type "QModelIndex | QPersistentModelIndex", override parameter is type "QModelIndex"
+      Type "QModelIndex | QPersistentModelIndex" is not assignable to type "QModelIndex"
+        "QPersistentModelIndex" is not assignable to "QModelIndex" (reportIncompatibleMethodOverride)
+  src\core\photo_model.py:85:9 - error: Method "headerData" overrides class "QAbstractItemModel" in an incompatible manner
+    Parameter 4 mismatch: base parameter has default argument value, override parameter does not (reportIncompatibleMethodOverride)
+  src\core\photo_model.py:91:9 - error: Method "flags" overrides class "QAbstractTableModel" in an incompatible manner
+    Parameter 2 type mismatch: base parameter is type "QModelIndex | QPersistentModelIndex", override parameter is type "QModelIndex"
+      Type "QModelIndex | QPersistentModelIndex" is not assignable to type "QModelIndex"
+        "QPersistentModelIndex" is not assignable to "QModelIndex" (reportIncompatibleMethodOverride)
+  src\core\photo_model.py:91:47 - error: Cannot access attribute "ItemFlags" for class "type[Qt]"
+    Attribute "ItemFlags" is unknown (reportAttributeAccessIssue)
+  src\core\photo_model.py:104:9 - error: Method "setData" overrides class "QAbstractItemModel" in an incompatible manner
+    Parameter 2 type mismatch: base parameter is type "QModelIndex | QPersistentModelIndex", override parameter is type "QModelIndex"
+      Type "QModelIndex | QPersistentModelIndex" is not assignable to type "QModelIndex"
+        "QPersistentModelIndex" is not assignable to "QModelIndex" (reportIncompatibleMethodOverride)
+  src\core\photo_model.py:243:63 - error: Cannot access attribute "worker_thread" for class "QObject"
+    Attribute "worker_thread" is unknown (reportAttributeAccessIssue)
+  src\core\photo_model.py:244:20 - error: Cannot access attribute "worker_thread" for class "QObject"
+    Attribute "worker_thread" is unknown (reportAttributeAccessIssue)
+  src\core\photo_model.py:253:9 - error: Method "removeRows" overrides class "QAbstractItemModel" in an incompatible manner
+    Parameter 4 type mismatch: base parameter is type "QModelIndex | QPersistentModelIndex", override parameter is type "QModelIndex"
+      Type "QModelIndex | QPersistentModelIndex" is not assignable to type "QModelIndex"
+        "QPersistentModelIndex" is not assignable to "QModelIndex" (reportIncompatibleMethodOverride)
+  src\core\photo_model.py:271:9 - error: Method "data" overrides class "QAbstractItemModel" in an incompatible manner
+    Parameter 2 type mismatch: base parameter is type "QModelIndex | QPersistentModelIndex", override parameter is type "QModelIndex"
+      Type "QModelIndex | QPersistentModelIndex" is not assignable to type "QModelIndex"
+        "QPersistentModelIndex" is not assignable to "QModelIndex" (reportIncompatibleMethodOverride)
+src\ui\borderless_table_view.py
+  src\ui\borderless_table_view.py:65:24 - error: Cannot assign to attribute "rect" for class "QStyleOptionViewItem"
+    Attribute "rect" is unknown (reportAttributeAccessIssue)
+  src\ui\borderless_table_view.py:69:28 - error: Cannot access attribute "state" for class "QStyleOptionViewItem"
+    Attribute "state" is unknown (reportAttributeAccessIssue)
+  src\ui\borderless_table_view.py:69:28 - error: Cannot assign to attribute "state" for class "QStyleOptionViewItem"
+    Attribute "state" is unknown (reportAttributeAccessIssue)
+src\ui\main_window.py
+  src\ui\main_window.py:64:35 - error: Cannot access attribute "MouseButtonPress" for class "type[QEvent]"
+    Attribute "MouseButtonPress" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:65:37 - error: Cannot access attribute "RightButton" for class "type[Qt]"
+    Attribute "RightButton" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:138:44 - error: "setPlaceholderText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:146:42 - error: "setPlaceholderText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:155:36 - error: "setPlaceholderText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:367:38 - error: No overloads for "__init__" match the provided arguments (reportCallIssue)
+  src\ui\main_window.py:367:44 - error: Argument of type "property" cannot be assigned to parameter "families" of type "Sequence[str]" in function "__init__"
+    "property" is not assignable to "Sequence[str]" (reportArgumentType)
+  src\ui\main_window.py:367:85 - error: Cannot access attribute "Bold" for class "type[QFont]"
+    Attribute "Bold" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:523:43 - error: Cannot access attribute "Preferred" for class "type[QSizePolicy]"
+    Attribute "Preferred" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:523:66 - error: Cannot access attribute "MinimumExpanding" for class "type[QSizePolicy]"
+    Attribute "MinimumExpanding" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:616:49 - error: "layout" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:618:20 - error: Cannot access attribute "setStretch" for class "QLayout"
+    Attribute "setStretch" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:618:20 - error: "setStretch" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:619:20 - error: Cannot access attribute "setStretch" for class "QLayout"
+    Attribute "setStretch" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:619:20 - error: "setStretch" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:622:20 - error: Cannot access attribute "setStretch" for class "QLayout"
+    Attribute "setStretch" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:622:20 - error: "setStretch" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:623:20 - error: Cannot access attribute "setStretch" for class "QLayout"
+    Attribute "setStretch" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:623:20 - error: "setStretch" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:704:17 - error: Argument of type "None" cannot be assigned to parameter "cancelButtonText" of type "str" in function "__init__"
+    "None" is not assignable to "str" (reportArgumentType)
+  src\ui\main_window.py:709:55 - error: Cannot access attribute "WindowModal" for class "type[Qt]"
+    Attribute "WindowModal" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:969:44 - error: "setPlaceholderText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:971:42 - error: "setPlaceholderText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:974:36 - error: "setPlaceholderText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:981:45 - error: "setText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:1074:21 - error: Argument of type "None" cannot be assigned to parameter "cancelButtonText" of type "str" in function "__init__"
+    "None" is not assignable to "str" (reportArgumentType)
+  src\ui\main_window.py:1079:47 - error: Cannot access attribute "WindowModal" for class "type[Qt]"
+    Attribute "WindowModal" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:1156:44 - error: "clear" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:1163:42 - error: "clear" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:1170:36 - error: "clear" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\main_window.py:1179:42 - error: Cannot access attribute "CustomContextMenu" for class "type[Qt]"
+    Attribute "CustomContextMenu" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:1232:29 - error: Cannot access attribute "Yes" for class "type[QMessageBox]"
+    Attribute "Yes" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:1232:47 - error: Cannot access attribute "No" for class "type[QMessageBox]"
+    Attribute "No" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:1233:29 - error: Cannot access attribute "No" for class "type[QMessageBox]"
+    Attribute "No" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:1236:37 - error: Cannot access attribute "Yes" for class "type[QMessageBox]"
+    Attribute "Yes" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:1298:33 - error: Cannot access attribute "Yes" for class "type[QMessageBox]"
+    Attribute "Yes" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:1418:25 - error: Cannot access attribute "Yes" for class "type[QMessageBox]"
+    Attribute "Yes" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:1418:43 - error: Cannot access attribute "No" for class "type[QMessageBox]"
+    Attribute "No" is unknown (reportAttributeAccessIssue)
+  src\ui\main_window.py:1421:33 - error: Cannot access attribute "Yes" for class "type[QMessageBox]"
+    Attribute "Yes" is unknown (reportAttributeAccessIssue)
+src\ui\match_dialog.py
+  src\ui\match_dialog.py:56:34 - error: No overloads for "__init__" match the provided arguments (reportCallIssue)
+  src\ui\match_dialog.py:56:40 - error: Argument of type "property" cannot be assigned to parameter "families" of type "Sequence[str]" in function "__init__"
+    "property" is not assignable to "Sequence[str]" (reportArgumentType)
+  src\ui\match_dialog.py:56:81 - error: Cannot access attribute "Bold" for class "type[QFont]"
+    Attribute "Bold" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:98:54 - error: Cannot access attribute "SelectRows" for class "type[QTableWidget]"
+    Attribute "SelectRows" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:100:72 - error: Cannot access attribute "ResizeToContents" for class "type[QHeaderView]"
+    Attribute "ResizeToContents" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:163:56 - error: Cannot access attribute "ItemIsEditable" for class "type[Qt]"
+    Attribute "ItemIsEditable" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:171:56 - error: Cannot access attribute "ItemIsEditable" for class "type[Qt]"
+    Attribute "ItemIsEditable" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:176:58 - error: Cannot access attribute "ItemIsEditable" for class "type[Qt]"
+    Attribute "ItemIsEditable" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:177:44 - error: Cannot access attribute "AlignCenter" for class "type[Qt]"
+    Attribute "AlignCenter" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:187:64 - error: Cannot access attribute "ItemIsEditable" for class "type[Qt]"
+    Attribute "ItemIsEditable" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:192:60 - error: Cannot access attribute "ItemIsEditable" for class "type[Qt]"
+    Attribute "ItemIsEditable" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:198:68 - error: Cannot access attribute "ItemIsEditable" for class "type[Qt]"
+    Attribute "ItemIsEditable" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:204:72 - error: Cannot access attribute "ItemIsEditable" for class "type[Qt]"
+    Attribute "ItemIsEditable" is unknown (reportAttributeAccessIssue)
+  src\ui\match_dialog.py:205:52 - error: Cannot access attribute "gray" for class "type[Qt]"
+    Attribute "gray" is unknown (reportAttributeAccessIssue)
+src\ui\metadata_editor_dialog.py
+  src\ui\metadata_editor_dialog.py:51:34 - error: Expression of type "None" cannot be assigned to parameter of type "List[str]"
+    "None" is not assignable to "List[str]" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:52:32 - error: Expression of type "None" cannot be assigned to parameter of type "List[Dict[Unknown, Unknown]]"
+    "None" is not assignable to "List[Dict[Unknown, Unknown]]" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:108:34 - error: No overloads for "__init__" match the provided arguments (reportCallIssue)
+  src\ui\metadata_editor_dialog.py:108:40 - error: Argument of type "property" cannot be assigned to parameter "families" of type "Sequence[str]" in function "__init__"
+    "property" is not assignable to "Sequence[str]" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:108:81 - error: Cannot access attribute "Bold" for class "type[QFont]"
+    Attribute "Bold" is unknown (reportAttributeAccessIssue)
+  src\ui\metadata_editor_dialog.py:137:27 - error: No overloads for "__init__" match the provided arguments (reportCallIssue)
+  src\ui\metadata_editor_dialog.py:137:33 - error: Argument of type "property" cannot be assigned to parameter "families" of type "Sequence[str]" in function "__init__"
+    "property" is not assignable to "Sequence[str]" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:137:74 - error: Cannot access attribute "Bold" for class "type[QFont]"
+    Attribute "Bold" is unknown (reportAttributeAccessIssue)
+  src\ui\metadata_editor_dialog.py:228:29 - error: No overloads for "__init__" match the provided arguments (reportCallIssue)
+  src\ui\metadata_editor_dialog.py:228:35 - error: Argument of type "property" cannot be assigned to parameter "families" of type "Sequence[str]" in function "__init__"
+    "property" is not assignable to "Sequence[str]" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:228:76 - error: Cannot access attribute "Bold" for class "type[QFont]"
+    Attribute "Bold" is unknown (reportAttributeAccessIssue)
+  src\ui\metadata_editor_dialog.py:271:30 - error: No overloads for "__init__" match the provided arguments (reportCallIssue)
+  src\ui\metadata_editor_dialog.py:271:36 - error: Argument of type "property" cannot be assigned to parameter "families" of type "Sequence[str]" in function "__init__"
+    "property" is not assignable to "Sequence[str]" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:271:77 - error: Cannot access attribute "Bold" for class "type[QFont]"
+    Attribute "Bold" is unknown (reportAttributeAccessIssue)
+  src\ui\metadata_editor_dialog.py:301:27 - error: No overloads for "__init__" match the provided arguments (reportCallIssue)
+  src\ui\metadata_editor_dialog.py:301:33 - error: Argument of type "property" cannot be assigned to parameter "families" of type "Sequence[str]" in function "__init__"
+    "property" is not assignable to "Sequence[str]" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:301:74 - error: Cannot access attribute "Bold" for class "type[QFont]"
+    Attribute "Bold" is unknown (reportAttributeAccessIssue)
+  src\ui\metadata_editor_dialog.py:323:25 - error: No overloads for "__init__" match the provided arguments (reportCallIssue)
+  src\ui\metadata_editor_dialog.py:323:31 - error: Argument of type "property" cannot be assigned to parameter "families" of type "Sequence[str]" in function "__init__"
+    "property" is not assignable to "Sequence[str]" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:323:71 - error: Cannot access attribute "Bold" for class "type[QFont]"
+    Attribute "Bold" is unknown (reportAttributeAccessIssue)
+  src\ui\metadata_editor_dialog.py:426:25 - error: No overloads for "__init__" match the provided arguments (reportCallIssue)
+  src\ui\metadata_editor_dialog.py:426:31 - error: Argument of type "property" cannot be assigned to parameter "families" of type "Sequence[str]" in function "__init__"
+    "property" is not assignable to "Sequence[str]" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:426:72 - error: Cannot access attribute "Bold" for class "type[QFont]"
+    Attribute "Bold" is unknown (reportAttributeAccessIssue)
+  src\ui\metadata_editor_dialog.py:525:31 - error: "row" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:538:33 - error: "setCurrentRow" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:544:40 - error: "setCurrentRow" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:547:40 - error: "clearSelection" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:554:36 - error: "setCurrentRow" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:561:37 - error: "setCurrentRow" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:565:37 - error: "clearSelection" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:606:71 - error: "width" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:607:69 - error: "height" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:611:40 - error: "setPixmap" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:612:42 - error: "setText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:619:36 - error: "setText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:630:38 - error: "setText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:632:36 - error: "clear" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:633:36 - error: "setText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:634:38 - error: "setText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:646:37 - error: Argument of type "float" cannot be assigned to parameter "w" of type "int" in function "scaled"
+    "float" is not assignable to "int" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:646:56 - error: "width" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:647:34 - error: Argument of type "float" cannot be assigned to parameter "h" of type "int" in function "scaled"
+    "float" is not assignable to "int" (reportArgumentType)
+  src\ui\metadata_editor_dialog.py:647:53 - error: "height" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:651:32 - error: "setPixmap" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:656:28 - error: "setText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:696:32 - error: "setText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:697:32 - error: "setStyleSheet" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:699:32 - error: "setText" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:700:32 - error: "setStyleSheet" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:705:33 - error: Cannot access attribute "Yes" for class "type[QMessageBox]"
+    Attribute "Yes" is unknown (reportAttributeAccessIssue)
+  src\ui\metadata_editor_dialog.py:763:32 - error: "itemAt" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:767:31 - error: "row" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:771:35 - error: "mapToGlobal" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:774:35 - error: "itemAt" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:781:38 - error: "mapToGlobal" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:790:33 - error: Cannot access attribute "Yes" for class "type[QMessageBox]"
+    Attribute "Yes" is unknown (reportAttributeAccessIssue)
+  src\ui\metadata_editor_dialog.py:804:33 - error: Cannot access attribute "Yes" for class "type[QMessageBox]"
+    Attribute "Yes" is unknown (reportAttributeAccessIssue)
+  src\ui\metadata_editor_dialog.py:813:25 - error: "blockSignals" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:814:25 - error: "clear" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:820:29 - error: "addItem" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:821:25 - error: "blockSignals" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:834:44 - error: "count" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:835:36 - error: "item" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:836:37 - error: "setCurrentRow" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:842:35 - error: "currentItem" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:845:30 - error: "count" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:846:29 - error: "setCurrentRow" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:847:52 - error: "item" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:858:40 - error: "count" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:859:36 - error: "item" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:867:39 - error: "currentItem" is not a known attribute of "None" (reportOptionalMemberAccess)
+  src\ui\metadata_editor_dialog.py:869:54 - error: "row" is not a known attribute of "None" (reportOptionalMemberAccess)
+src\ui\style_manager.py
+  src\ui\style_manager.py:37:21 - error: Cannot assign to attribute "COLOR_BG_MAIN" for class "type[StyleManager]*"
+    Property "COLOR_BG_MAIN" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:38:21 - error: Cannot assign to attribute "COLOR_BG_CARD" for class "type[StyleManager]*"
+    Property "COLOR_BG_CARD" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:39:21 - error: Cannot assign to attribute "COLOR_BG_SIDEBAR" for class "type[StyleManager]*"
+    Property "COLOR_BG_SIDEBAR" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:40:21 - error: Cannot assign to attribute "COLOR_ACCENT" for class "type[StyleManager]*"
+    Property "COLOR_ACCENT" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:41:21 - error: Cannot assign to attribute "COLOR_TEXT_PRIMARY" for class "type[StyleManager]*"
+    Property "COLOR_TEXT_PRIMARY" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:42:21 - error: Cannot assign to attribute "COLOR_TEXT_SECONDARY" for class "type[StyleManager]*"
+    Property "COLOR_TEXT_SECONDARY" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:43:21 - error: Cannot assign to attribute "COLOR_BORDER" for class "type[StyleManager]*"
+    Property "COLOR_BORDER" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:45:21 - error: Cannot assign to attribute "FONT_FAMILY_MAIN" for class "type[StyleManager]*"
+    Property "FONT_FAMILY_MAIN" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:46:21 - error: Cannot assign to attribute "FONT_FAMILY_MONO" for class "type[StyleManager]*"
+    Property "FONT_FAMILY_MONO" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:47:21 - error: Cannot assign to attribute "FONT_SIZE_BODY" for class "type[StyleManager]*"
+    Property "FONT_SIZE_BODY" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:48:21 - error: Cannot assign to attribute "FONT_SIZE_SMALL" for class "type[StyleManager]*"
+    Property "FONT_SIZE_SMALL" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:49:21 - error: Cannot assign to attribute "FONT_SIZE_TINY" for class "type[StyleManager]*"
+    Property "FONT_SIZE_TINY" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:50:21 - error: Cannot assign to attribute "FONT_SIZE_LCD" for class "type[StyleManager]*"
+    Property "FONT_SIZE_LCD" has no defined setter (reportAttributeAccessIssue)
+  src\ui\style_manager.py:115:21 - error: Type "Literal['#101012']" is not assignable to declared type "property"
+    "Literal['#101012']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:116:21 - error: Type "Literal['#1A1A1C']" is not assignable to declared type "property"
+    "Literal['#1A1A1C']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:117:24 - error: Type "Literal['#09090A']" is not assignable to declared type "property"
+    "Literal['#09090A']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:118:20 - error: Type "Literal['#D15400']" is not assignable to declared type "property"
+    "Literal['#D15400']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:119:26 - error: Type "Literal['#E0E0E0']" is not assignable to declared type "property"
+    "Literal['#E0E0E0']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:120:28 - error: Type "Literal['#A8A8AB']" is not assignable to declared type "property"
+    "Literal['#A8A8AB']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:121:20 - error: Type "Literal['#252528']" is not assignable to declared type "property"
+    "Literal['#252528']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:123:24 - error: Type "Literal['"Inter", sans-serif']" is not assignable to declared type "property"
+    "Literal['"Inter", sans-serif']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:124:24 - error: Type "Literal['"JetBrains Mono", monospace']" is not assignable to declared type "property"
+    "Literal['"JetBrains Mono", monospace']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:129:22 - error: Type "Literal['13px']" is not assignable to declared type "property"
+    "Literal['13px']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:130:23 - error: Type "Literal['12px']" is not assignable to declared type "property"
+    "Literal['12px']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:131:22 - error: Type "Literal['11px']" is not assignable to declared type "property"
+    "Literal['11px']" is not assignable to "property" (reportAssignmentType)
+  src\ui\style_manager.py:132:21 - error: Type "Literal['24px']" is not assignable to declared type "property"
+    "Literal['24px']" is not assignable to "property" (reportAssignmentType)
+src\utils\resource_mgr.py
+  src\utils\resource_mgr.py:13:25 - error: "_MEIPASS" is not a known attribute of module "sys" (reportAttributeAccessIssue)
+186 errors, 0 warnings, 0 informations

@@ -6,7 +6,6 @@ Input validators for metadata fields
 """
 
 import re
-from typing import Optional
 
 
 class MetadataValidator:
@@ -37,7 +36,7 @@ class MetadataValidator:
         
         try:
             f_num = float(cleaned)
-            if f_num < 0.5 or f_num > 64:
+            if not 0.5 <= f_num <= 64:
                 raise ValueError(f"光圈值超出合理范围 (0.5-64): {value}")
             return str(f_num)
         except ValueError:
@@ -77,6 +76,8 @@ class MetadataValidator:
             if numerator < 1 or denominator < 1:
                 raise ValueError(f"无效的快门速度 / Invalid shutter speed: {value}")
         
+        if "/" not in cleaned and float(cleaned) <= 0:
+            raise ValueError(value)
         return cleaned
     
     @staticmethod
@@ -128,9 +129,9 @@ class MetadataValidator:
         
         try:
             focal = float(cleaned)
-            if focal < 1 or focal > 2000:
+            if not 1 <= focal <= 2000:
                 raise ValueError(f"焦距超出合理范围 (1-2000mm): {value}")
-            return f"{int(focal)} mm"  # Format as "80 mm" for both internal and display / 为内部存储和显示格式化为 "80 mm"
+            return f"{str(focal).removesuffix('.0')} mm"  # Format as "80 mm" for both internal and display / 为内部存储和显示格式化为 "80 mm"
         except ValueError:
             raise ValueError(f"无效的焦距值 / Invalid focal length: {value}")
     
@@ -160,31 +161,12 @@ class MetadataValidator:
         if not re.match(pattern, norm):
             raise ValueError(f"无效的日期时间格式，请使用 YYYY-MM-DD HH:MM:SS / Invalid datetime format: {value}")
         
-        value = norm # Continue validation with colon format
-        
-        # Validate ranges / 验证范围
-        parts = str(value).strip().split()
-        date_parts = parts[0].split(':')
-        time_parts = parts[1].split(':')
-        
-        year, month, day = int(date_parts[0]), int(date_parts[1]), int(date_parts[2])
-        hour, minute, second = int(time_parts[0]), int(time_parts[1]), int(time_parts[2])
-        
-        if not (1900 <= year <= 2100):
-            raise ValueError(f"年份超出范围 (1900-2100): {year}")
-        if not (1 <= month <= 12):
-            raise ValueError(f"月份超出范围 (1-12): {month}")
-        if not (1 <= day <= 31):
-            raise ValueError(f"日期超出范围 (1-31): {day}")
-        if not (0 <= hour <= 23):
-            raise ValueError(f"小时超出范围 (0-23): {hour}")
-        if not (0 <= minute <= 59):
-            raise ValueError(f"分钟超出范围 (0-59): {minute}")
-        if not (0 <= second <= 59):
-            raise ValueError(f"秒数超出范围 (0-59): {second}")
-        
-        return str(value).strip()
-    
+        from datetime import datetime
+        date = datetime.strptime(norm, "%Y:%m:%d %H:%M:%S")
+        if not 1900 <= date.year <= 2100:
+            raise ValueError(value)
+        return norm
+
     @staticmethod
     def validate_camera_model(value: str) -> str:
         """
@@ -244,3 +226,23 @@ class MetadataValidator:
             raise ValueError("镜头型号包含非法字符 / Lens model contains invalid characters")
         
         return cleaned
+
+    @classmethod
+    def normalize_fields(cls, values):
+        """统一写入格式 / Validate all supported numeric and date fields."""
+        rules = {
+            "FNumber": cls.validate_aperture,
+            "ExposureTime": cls.validate_shutter_speed,
+            "ISO": cls.validate_iso,
+            "FocalLength": cls.validate_focal_length,
+            "FocalLengthIn35mmFormat": cls.validate_focal_length,
+            "DateTimeOriginal": cls.validate_datetime,
+            "Model": cls.validate_camera_model,
+            "LensModel": cls.validate_lens_model,
+        }
+        result = {}
+        for tag, value in values.items():
+            if tag in rules and value != "":
+                value = rules[tag](str(value))
+            result[tag] = str(value)
+        return result

@@ -1,15 +1,17 @@
-import sys
 import os
+import sys
+
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication
-from PySide6.QtGui import QImage, QColor
+
 
 def generate_noise_tiff(app, path, width, height):
     print(f"Generating {path} ({width}x{height})...")
     
-    image = QImage(width, height, QImage.Format_RGB32)
+    image = QImage(width, height, QImage.Format.Format_RGB32)
     image.fill(QColor("#1a1a1a"))
     
-    if image.save(path, "TIFF"):
+    if image.save(path):
         size_mb = os.path.getsize(path) / (1024 * 1024)
         print(f"Successfully saved {path} ({size_mb:.2f} MB)")
     else:

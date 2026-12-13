@@ -1,0 +1,34 @@
+src/core/csv_converter.py
+    M 19:4 CSVConverter.convert_rows - C (20)
+src/core/exif_worker.py
+    M 297:4 ExifToolWorker.batch_write_exif - C (17)
+    M 78:4 ExifToolWorker.read_exif - C (11)
+src/core/json_parser.py
+    M 103:4 FilmLogParser._parse_entry - E (32)
+    C 48:0 FilmLogParser - C (12)
+    M 58:4 FilmLogParser.parse_file - C (12)
+src/core/metadata_parser.py
+    M 348:4 MetadataParser._parse_entry - F (66)
+    M 75:4 MetadataParser._parse_json - E (33)
+    M 209:4 MetadataParser._parse_csv_row - D (28)
+    C 43:0 MetadataParser - C (17)
+    M 310:4 MetadataParser._parse_txt_row - C (15)
+src/core/photo_model.py
+    M 271:4 PhotoDataModel.data - F (84)
+    M 424:4 PhotoDataModel._parse_exposure_data - F (45)
+    M 104:4 PhotoDataModel.setData - E (31)
+    M 599:4 PhotoDataModel._apply_metadata_internal - D (22)
+    C 48:0 PhotoDataModel - C (13)
+src/ui/main_window.py
+    M 775:4 MainWindow._refresh_inspector - D (22)
+    M 1266:4 MainWindow.on_quick_apply - D (21)
+    M 1334:4 MainWindow.on_quick_apply_selected - C (16)
+    M 1200:4 MainWindow._on_history_context_menu - C (14)
+src/ui/match_dialog.py
+    M 156:4 MatchPreviewDialog.populate_table - C (12)
+src/ui/metadata_editor_dialog.py
+    M 465:4 MetadataEditorDialog._smart_match_header - C (18)
+    M 569:4 MetadataEditorDialog._update_editor_fields - C (18)
+    M 663:4 MetadataEditorDialog._save_current_metadata - C (17)
+    M 722:4 MetadataEditorDialog._build_exif_dict - C (17)
+    M 94:4 MetadataEditorDialog.setup_ui - C (15)

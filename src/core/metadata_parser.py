@@ -6,14 +6,15 @@ Universal metadata parser for JSON/CSV/TXT formats
 """
 
 import json
-import re
-import csv
 import logging
-from typing import List, Dict, Any, Optional
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-import src.utils.gps_utils as gps_utils
+from typing import Any
+
+from src.core.csv_parser import CSVParser
+from src.utils import gps_utils
 
 logger = logging.getLogger(__name__)
 
@@ -23,21 +24,21 @@ class MetadataEntry:
     """
     Single metadata entry / 单条元数据条目
     """
-    camera_make: Optional[str] = None   # Camera brand/make / 相机品牌
-    camera_model: Optional[str] = None  # Camera model / 相机型号
-    lens_make: Optional[str] = None     # Lens brand/make / 镜头品牌
-    lens_model: Optional[str] = None    # Lens model / 镜头型号
-    aperture: Optional[str] = None  # f/number / 光圈数值
-    shutter_speed: Optional[str] = None  # e.g. "1/125" / 快门速度
-    iso: Optional[str] = None  # ISO value / ISO 值
-    film_stock: Optional[str] = None  # e.g. "Kodak Portra 400" / 胶片型号
-    focal_length: Optional[str] = None  # e.g. "50mm" / 焦距
-    focal_length_35mm: Optional[str] = None # 35mm equivalent / 等效焦距
-    timestamp: Optional[datetime] = None  # Shot timestamp / 拍摄时间
-    shot_date: Optional[str] = None  # Shot date string / 拍摄日期
-    location: Optional[str] = None  # Geographic location / 地理位置
-    frame_number: Optional[int] = None  # Frame/shot number / 帧编号
-    notes: Optional[str] = None  # Additional notes / 附加备注
+    camera_make: str | None = None   # Camera brand/make / 相机品牌
+    camera_model: str | None = None  # Camera model / 相机型号
+    lens_make: str | None = None     # Lens brand/make / 镜头品牌
+    lens_model: str | None = None    # Lens model / 镜头型号
+    aperture: str | None = None  # f/number / 光圈数值
+    shutter_speed: str | None = None  # e.g. "1/125" / 快门速度
+    iso: str | None = None  # ISO value / ISO 值
+    film_stock: str | None = None  # e.g. "Kodak Portra 400" / 胶片型号
+    focal_length: str | None = None  # e.g. "50mm" / 焦距
+    focal_length_35mm: str | None = None # 35mm equivalent / 等效焦距
+    timestamp: datetime | None = None  # Shot timestamp / 拍摄时间
+    shot_date: str | None = None  # Shot date string / 拍摄日期
+    location: str | None = None  # Geographic location / 地理位置
+    frame_number: int | None = None  # Frame/shot number / 帧编号
+    notes: str | None = None  # Additional notes / 附加备注
 
 
 class MetadataParser:
@@ -48,9 +49,9 @@ class MetadataParser:
     
     def __init__(self):
         """Initialize parser / 初始化解析器"""
-        self.entries: List[MetadataEntry] = []
+        self.entries: list[MetadataEntry] = []
     
-    def parse_file(self, file_path: str) -> List[MetadataEntry]:
+    def parse_file(self, file_path: str) -> list[MetadataEntry]:
         """
         Parse metadata file (auto-detect format)
         解析元数据文件（自动检测格式）
@@ -72,7 +73,7 @@ class MetadataParser:
         else:
             raise ValueError(f"Unsupported format: {file_ext}")
     
-    def _parse_json(self, file_path: str) -> List[MetadataEntry]:
+    def _parse_json(self, file_path: str) -> list[MetadataEntry]:
         """
         Parse JSON metadata file / 解析 JSON 元数据文件
         
@@ -80,8 +81,17 @@ class MetadataParser:
         支持 Lightme/Logbook JSON 导出格式
         """
         try:
-            with open(file_path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
+            with open(file_path, 'r', encoding='utf-8-sig') as f:
+                content = f.read()
+                try:
+                    data = json.loads(content)
+                except json.JSONDecodeError:
+                    # 保留字符串中的 URL / Strip comments only outside quoted strings.
+                    quoted = r'"(?:\\.|[^"\\])*"'
+                    def keep_string(m):
+                        return m[0] if m[0].startswith('"') else ""
+                    clean = re.sub(quoted + r"|//[^\r\n]*", keep_string, content)
+                    data = json.loads(re.sub(quoted + r"|,(?=\s*[}\]])", keep_string, clean))
             
             self.entries = []
             
@@ -114,7 +124,7 @@ class MetadataParser:
                 if not entries_data:
                     entries_data = self._probe_for_metadata_list(data)
                     if entries_data:
-                        logger.info(f"[DEBUG] Auto-detected metadata array via deep probe")
+                        logger.info("[DEBUG] Auto-detected metadata array via deep probe")
 
                 if not entries_data:
                     raise ValueError("Unknown JSON structure: Could not find metadata list")
@@ -129,55 +139,11 @@ class MetadataParser:
             logger.info(f"Parsed {len(self.entries)} entries from JSON: {file_path}")
             return self.entries
         
-        except json.JSONDecodeError as e:
-            # Try to fix common JSON errors (trailing commas, comments)
-            # 尝试修复常见的 JSON 错误（尾修逗号、注释）
-            try:
-                with open(file_path, 'r', encoding='utf-8') as f:
-                    content = f.read()
-                
-                # Strip trailing commas from objects and arrays
-                content = re.sub(r',\s*([}\]])', r'\1', content)
-                # Strip single-line comments //
-                content = re.sub(r'//.*', '', content)
-                
-                data = json.loads(content)
-                self.entries = []
-                
-                # Re-run the main logic if cleaning worked
-                # 如果清理成功，重复执行核心解析逻辑
-                context = {}
-                if isinstance(data, dict):
-                    for key in ['film', 'film_stock', 'roll_name', 'camera', 'lens', 'speed']:
-                        if key in data and not isinstance(data[key], (list, dict)):
-                            context[key] = data[key]
-                    if 'film' in data: context['film_stock'] = data['film']
-
-                entries_data = []
-                if isinstance(data, list):
-                    entries_data = data
-                elif isinstance(data, dict):
-                    for key in ['pictures', 'entries', 'frames', 'shots', 'records', 'items']:
-                        if key in data and isinstance(data[key], list):
-                            entries_data = data[key]
-                            break
-                    if not entries_data:
-                        entries_data = self._probe_for_metadata_list(data)
-                
-                if entries_data:
-                    self.entries = [self._parse_entry(entry, context) for entry in entries_data]
-                    logger.info(f"Parsed {len(self.entries)} entries via robust JSON cleaning: {file_path}")
-                    return self.entries
-                else:
-                    raise ValueError("Unknown JSON structure after cleaning")
-            except Exception as inner_e:
-                logger.error(f"Robust JSON parsing failed: {inner_e}")
-                raise ValueError(f"Invalid JSON format: {e}")
         except Exception as e:
             logger.error(f"Error parsing JSON: {e}")
             raise
     
-    def _parse_csv(self, file_path: str) -> List[MetadataEntry]:
+    def _parse_csv(self, file_path: str) -> list[MetadataEntry]:
         """
         Parse CSV metadata file / 解析 CSV 元数据文件
         
@@ -185,36 +151,20 @@ class MetadataParser:
         Camera,Lens,Aperture,Shutter,ISO,FilmStock,Notes
         Canon AE-1,50mm f/1.8,f/2.8,1/125,400,Kodak Portra 400,Portrait
         """
-        try:
-            self.entries = []
-            
-            with open(file_path, 'r', encoding='utf-8') as f:
-                reader = csv.DictReader(f)
-                
-                if reader.fieldnames is None:
-                    raise ValueError("CSV file is empty")
-                
-                # Map CSV headers to MetadataEntry fields / 映射 CSV 表头到 MetadataEntry 字段
-                for row in reader:
-                    entry = self._parse_csv_row(row)
-                    self.entries.append(entry)
-            
-            logger.info(f"Parsed {len(self.entries)} entries from CSV: {file_path}")
-            return self.entries
-        
-        except Exception as e:
-            logger.error(f"Error parsing CSV: {e}")
-            raise
-    
-    def _parse_csv_row(self, row: Dict[str, str]) -> MetadataEntry:
+        parser = CSVParser(file_path)
+        _, rows = parser.parse()
+        if parser.issues:
+            raise ValueError(f"列数不符 / Unexpected field count: {parser.issues[:10]}")
+        self.entries = [self._parse_csv_row(row) for row in rows]
+        return self.entries
+
+    def _parse_csv_row(self, row: dict[str, str]) -> MetadataEntry:
         """
         Parse a single CSV row / 解析单行 CSV
         """
         entry = MetadataEntry()
         
         # Field mapping / 字段映射（兼容多种列名）
-        camera_fields = ['Camera', 'camera', 'Body', 'body', 'Model', 'model']
-        lens_fields = ['Lens', 'lens', 'Lensmodel', 'lensmodel']
         aperture_fields = ['Aperture', 'aperture', 'FNumber', 'fnumber', 'f-stop']
         shutter_fields = ['Shutter', 'shutter', 'ExposureTime', 'exposuretime', 'Speed']
         iso_fields = ['ISO', 'iso', 'Sensitivity', 'sensitivity']
@@ -271,7 +221,7 @@ class MetadataParser:
         
         return entry
     
-    def _parse_txt(self, file_path: str) -> List[MetadataEntry]:
+    def _parse_txt(self, file_path: str) -> list[MetadataEntry]:
         """
         Parse TXT metadata file / 解析 TXT 元数据文件
         
@@ -283,7 +233,7 @@ class MetadataParser:
         try:
             self.entries = []
             
-            with open(file_path, 'r', encoding='utf-8') as f:
+            with open(file_path, 'r', encoding='utf-8-sig') as f:
                 lines = f.readlines()
             
             for line in lines:
@@ -307,7 +257,7 @@ class MetadataParser:
             logger.error(f"Error parsing TXT: {e}")
             raise
     
-    def _parse_txt_row(self, fields: List[str]) -> MetadataEntry:
+    def _parse_txt_row(self, fields: list[str]) -> MetadataEntry:
         """
         Parse a single TXT row / 解析单行 TXT
         
@@ -334,7 +284,7 @@ class MetadataParser:
         
         return entry
     
-    def _probe_for_metadata_list(self, data: Any) -> Optional[List[Dict]]:
+    def _probe_for_metadata_list(self, data: Any) -> list[dict] | None:
         """Deeply probe JSON for the first list of dictionaries"""
         if isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict):
             return data
@@ -345,7 +295,7 @@ class MetadataParser:
                 if res: return res
         return None
 
-    def _parse_entry(self, entry: Dict[str, Any], context: Dict[str, Any] = None) -> MetadataEntry:
+    def _parse_entry(self, entry: dict[str, Any], context: dict[str, Any] | None = None) -> MetadataEntry:
         """
         Parse a single JSON entry / 解析单条 JSON 条目
         (Used for JSON parsing - same logic as json_parser.py)
@@ -354,8 +304,8 @@ class MetadataParser:
         metadata = MetadataEntry()
         # Apply context defaults if available
         if context:
-            metadata.camera_model = str(context.get('camera', '')) or None
-            metadata.lens_model = str(context.get('lens', '')) or None
+            metadata.camera_model = str(context.get('camera_model') or context.get('camera') or '') or None
+            metadata.lens_model = str(context.get('lens_model') or context.get('lens') or '') or None
             metadata.film_stock = str(context.get('film_stock', '')) or None
             metadata.iso = str(context.get('speed', '')) or None
             metadata.shot_date = str(context.get('shot_date', '')) or None
@@ -414,11 +364,7 @@ class MetadataParser:
         val = extract_val(shutter_fields, entry)
         if val:
             if isinstance(val, (int, float)):
-                if val < 1:
-                    denom = round(1 / val)
-                    metadata.shutter_speed = f"1/{denom}"
-                else:
-                    metadata.shutter_speed = f"{val:.1f}"
+                metadata.shutter_speed = str(val)
             else:
                 metadata.shutter_speed = str(val).replace('\\', '') # Fix escaped slashes
 
@@ -435,14 +381,14 @@ class MetadataParser:
         val = extract_val(focal_fields, entry)
         if val:
             if isinstance(val, (int, float)):
-                metadata.focal_length = f"{int(val)}mm"
+                metadata.focal_length = f"{val}mm"
             else:
                 metadata.focal_length = str(val).replace(' ', '')
         
         val = extract_val(focal_35mm_fields, entry)
         if val:
             if isinstance(val, (int, float)):
-                metadata.focal_length_35mm = f"{int(val)}mm"
+                metadata.focal_length_35mm = f"{val}mm"
             else:
                 metadata.focal_length_35mm = str(val).replace(' ', '')
         
@@ -459,9 +405,14 @@ class MetadataParser:
                         if val_float > 1e11: 
                             val_float /= 1000.0
                         metadata.timestamp = datetime.fromtimestamp(val_float)
-                    except:
+                    except (ValueError, OverflowError, OSError):
                         pass
                 
+                if not metadata.timestamp:
+                    try:
+                        metadata.timestamp = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+                    except ValueError:
+                        pass
                 if not metadata.timestamp:
                     # Try multiple formats / 尝试多种格式
                     formats = [
@@ -476,7 +427,7 @@ class MetadataParser:
                             clean_ts = ts_str.replace('Z', '+0000').replace('T', ' ').replace('/', ':').replace('-', ':')
                             metadata.timestamp = datetime.strptime(clean_ts, fmt.replace('/', ':').replace('-', ':'))
                             break
-                        except:
+                        except ValueError:
                             continue
             except Exception as e:
                 logger.warning(f"Could not parse timestamp '{val}': {e}")
@@ -491,7 +442,7 @@ class MetadataParser:
             else:
                 # 1. Standardize separators and remove ISO clutter
                 # 标准化分隔符并移除 ISO 杂质 (T, Z, +00:00)
-                s = val_str.replace('T', ' ').replace('Z', '').split('+')[0].split('Z')[0].strip()
+                s = re.sub(r"[+-]\d\d:?\d\d$", "", val_str).replace("T", " ").removesuffix("Z").strip()
                 # 2. Format specifically: YYYY-MM-DD HH:MM:SS
                 if ' ' in s:
                     d_p, t_p = s.split(' ', 1)
@@ -516,10 +467,11 @@ class MetadataParser:
         gps_lon = entry.get('GPSLongitude')
         gps_lat_ref = entry.get('GPSLatitudeRef')
         gps_lon_ref = entry.get('GPSLongitudeRef')
-        if gps_lat and gps_lon:
+        if gps_lat is not None and gps_lon is not None:
             formatted = gps_utils.format_gps_pair(gps_lat, gps_lat_ref, gps_lon, gps_lon_ref)
-            if formatted:
-                metadata.location = formatted
+            if not formatted:
+                raise ValueError('无效坐标 / Invalid GPS coordinates')
+            metadata.location = formatted
         if not metadata.location:
             # Fallback: first available location-like field
             for field in location_fields:
@@ -548,7 +500,7 @@ class MetadataParser:
             if field in entry and entry[field]:
                 try:
                     metadata.frame_number = int(entry[field])
-                except:
+                except (ValueError, TypeError):
                     pass
                 break
         
@@ -560,7 +512,7 @@ class MetadataParser:
         
         return metadata
     
-    def get_entries(self) -> List[MetadataEntry]:
+    def get_entries(self) -> list[MetadataEntry]:
         """Get parsed entries / 获取已解析的条目"""
         return self.entries
 

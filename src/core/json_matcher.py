@@ -5,10 +5,8 @@ JSON to photo matching algorithm
 JSON 记录与照片文件的匹配算法
 """
 
-from typing import List, Tuple, Optional, Dict
-from datetime import datetime, timedelta
-from pathlib import Path
 import logging
+from datetime import datetime, timedelta
 
 from src.core.json_parser import FilmLogEntry
 from src.core.photo_model import PhotoItem
@@ -35,9 +33,9 @@ class PhotoMatcher:
     
     def match_by_timestamp(
         self,
-        photos: List[PhotoItem],
-        log_entries: List[FilmLogEntry]
-    ) -> List[Tuple[PhotoItem, Optional[FilmLogEntry]]]:
+        photos: list[PhotoItem],
+        log_entries: list[FilmLogEntry]
+    ) -> list[tuple[PhotoItem, FilmLogEntry | None]]:
         """
         Match photos to log entries by timestamp
         通过时间戳将照片匹配到日志条目
@@ -50,10 +48,11 @@ class PhotoMatcher:
             List of (photo, log_entry) tuples / (照片, 日志条目) 元组列表
             log_entry is None if no match found / 如果未找到匹配则 log_entry 为 None
         """
-        matches: List[Tuple[PhotoItem, Optional[FilmLogEntry]]] = []
+        matches: list[tuple[PhotoItem, FilmLogEntry | None]] = []
         used_entries = set()
         
         for photo in photos:
+            best_idx = None
             best_match = None
             best_diff = None
             
@@ -76,7 +75,7 @@ class PhotoMatcher:
                         best_diff = time_diff
                         best_idx = idx
             
-            if best_match:
+            if best_match and best_idx is not None:
                 used_entries.add(best_idx)
                 matches.append((photo, best_match))
                 logger.debug(f"Matched {photo.file_name} to entry (diff: {best_diff})")
@@ -88,9 +87,9 @@ class PhotoMatcher:
     
     def match_by_sequence(
         self,
-        photos: List[PhotoItem],
-        log_entries: List[FilmLogEntry]
-    ) -> List[Tuple[PhotoItem, Optional[FilmLogEntry]]]:
+        photos: list[PhotoItem],
+        log_entries: list[FilmLogEntry]
+    ) -> list[tuple[PhotoItem, FilmLogEntry | None]]:
         """
         Match photos to log entries by sequence order
         按顺序将照片匹配到日志条目
@@ -105,7 +104,7 @@ class PhotoMatcher:
         Returns:
             List of (photo, log_entry) tuples / (照片, 日志条目) 元组列表
         """
-        matches: List[Tuple[PhotoItem, Optional[FilmLogEntry]]] = []
+        matches: list[tuple[PhotoItem, FilmLogEntry | None]] = []
         
         # Simple 1:1 sequential matching / 简单的 1:1 顺序匹配
         for idx, photo in enumerate(photos):
@@ -120,10 +119,10 @@ class PhotoMatcher:
     
     def match_hybrid(
         self,
-        photos: List[PhotoItem],
-        log_entries: List[FilmLogEntry],
+        photos: list[PhotoItem],
+        log_entries: list[FilmLogEntry],
         prefer_timestamp: bool = False
-    ) -> List[Tuple[PhotoItem, Optional[FilmLogEntry]]]:
+    ) -> list[tuple[PhotoItem, FilmLogEntry | None]]:
         """
         Hybrid matching: try sequence first, fall back to timestamp if many unmatched
         混合匹配：优先尝试顺序，如果有许多未匹配则回退到时间戳
@@ -163,7 +162,7 @@ class PhotoMatcher:
         
         return matches
     
-    def _get_photo_timestamp(self, photo: PhotoItem) -> Optional[datetime]:
+    def _get_photo_timestamp(self, photo: PhotoItem) -> datetime | None:
         """
         Extract timestamp from photo EXIF data
         从照片 EXIF 数据中提取时间戳
@@ -182,11 +181,11 @@ class PhotoMatcher:
         
         for field in date_fields:
             if field in photo.exif_data:
+                date_str = photo.exif_data[field]
                 try:
-                    date_str = photo.exif_data[field]
                     # EXIF date format: "YYYY:MM:DD HH:MM:SS"
                     return datetime.strptime(date_str, '%Y:%m:%d %H:%M:%S')
-                except Exception as e:
+                except (ValueError, TypeError) as e:
                     logger.warning(f"Could not parse date '{date_str}': {e}")
                     continue
         
@@ -194,8 +193,8 @@ class PhotoMatcher:
     
     def get_match_statistics(
         self,
-        matches: List[Tuple[PhotoItem, Optional[FilmLogEntry]]]
-    ) -> Dict[str, int]:
+        matches: list[tuple[PhotoItem, FilmLogEntry | None]]
+    ) -> dict[str, int | float]:
         """
         Get matching statistics
         获取匹配统计信息

@@ -5,35 +5,48 @@ Main window of DataPrism with macOS aesthetics
 DataPrism 的主窗口，采用 macOS 美学设计
 """
 
-from pathlib import Path
-from typing import List
-import re
 import os
+from collections import OrderedDict, deque
+from pathlib import Path
+from uuid import uuid4
 
+from PySide6.QtCore import QEvent, QSize, Qt, QThread, QThreadPool, Signal
+from PySide6.QtGui import QFont, QIcon, QPixmap, QTransform
 from PySide6.QtWidgets import (
-    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QSplitter, QFileDialog, QTableView, QHeaderView, QFormLayout, QGridLayout,
-    QMessageBox, QProgressDialog, QDialog, QLineEdit, QPlainTextEdit,
-    QComboBox, QMenu, QSizePolicy
+    QComboBox,
+    QFileDialog,
+    QFormLayout,
+    QGridLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QProgressDialog,
+    QPushButton,
+    QSizePolicy,
+    QSplitter,
+    QTableView,
+    QVBoxLayout,
+    QWidget,
 )
-from PySide6.QtCore import Qt, QSize, QThread, Signal, QEvent, QThreadPool
-from PySide6.QtGui import QFont, QPixmap, QTransform, QImageReader, QIcon
-from src.core.thumbnail_worker import ThumbnailWorker
 
-from src.core.photo_model import PhotoDataModel
+from src import __version__
+from src.core.config import get_config
 from src.core.exif_worker import ExifToolWorker
-from src.core.json_parser import FilmLogParser
-from src.core.json_matcher import PhotoMatcher
 from src.core.metadata_parser import MetadataParser
+from src.core.photo_model import PhotoDataModel
+from src.core.thumbnail_worker import ThumbnailWorker
+from src.ui.borderless_delegate import BorderlessDelegate
+from src.ui.borderless_style import BorderlessStyle
+from src.ui.borderless_table_view import BorderlessTableView
 from src.ui.metadata_editor_dialog import MetadataEditorDialog
 from src.ui.settings_dialog import SettingsDialog
-from src.utils.i18n import tr, toggle_language, get_current_language
-from src.utils.logger import get_logger
 from src.ui.style_manager import StyleManager
-from src.ui.borderless_delegate import BorderlessDelegate
-from src.core.config import get_config
-from src.ui.borderless_table_view import BorderlessTableView
-from src.ui.borderless_style import BorderlessStyle
+from src.utils.i18n import get_current_language, toggle_language, tr
+from src.utils.logger import get_logger
 from src.utils.resource_mgr import get_resource_path
 
 logger = get_logger('DataPrism.MainWindow')
@@ -52,6 +65,13 @@ class HistoryComboBox(QComboBox):
         self.view().installEventFilter(self)
         self.view().viewport().installEventFilter(self)
         
+    def editor(self):
+        """可编辑历史框 / Require an editable combo."""
+        editor = self.lineEdit()
+        if editor is None:
+            raise RuntimeError("History combo must be editable")
+        return editor
+
     def hidePopup(self):
         if self._skip_hide:
             return
@@ -61,8 +81,8 @@ class HistoryComboBox(QComboBox):
         self._skip_hide = skip
 
     def eventFilter(self, obj, event):
-        if event.type() == QEvent.MouseButtonPress:
-            if event.button() == Qt.RightButton:
+        if event.type() == QEvent.Type.MouseButtonPress:
+            if event.button() == Qt.MouseButton.RightButton:
                 self._skip_hide = True
         return super().eventFilter(obj, event)
 
@@ -91,6 +111,11 @@ class MainWindow(QMainWindow):
         self._is_refreshing = False  # Guard for redundant reads / 刷新防抖锁
         self.threadpool = QThreadPool.globalInstance() # Shared pool for IO tasks / 共享线程池
         self._loading_thumbnails = {} # {file_path: PhotoItem}
+        self._read_queue = deque()
+        self._jobs = {}
+        self._pending_single = 0
+        self._closing = False
+        self._previews = OrderedDict()
         self._setup_worker()
         self.setup_ui()
 
@@ -135,7 +160,7 @@ class MainWindow(QMainWindow):
         # Smart History Comboboxes / 智能历史组合框
         self.quick_camera_model = HistoryComboBox()
         self.quick_camera_model.setEditable(True)
-        self.quick_camera_model.lineEdit().setPlaceholderText(tr("Camera Model"))
+        self.quick_camera_model.editor().setPlaceholderText(tr("Camera Model"))
         # self.quick_camera_model.setInsertPolicy(QComboBox.NoInsert) # Manually handled / 手动处理
         
         self.quick_lens_make = QLineEdit()
@@ -143,7 +168,7 @@ class MainWindow(QMainWindow):
         
         self.quick_lens_model = HistoryComboBox()
         self.quick_lens_model.setEditable(True)
-        self.quick_lens_model.lineEdit().setPlaceholderText(tr("Lens Model"))
+        self.quick_lens_model.editor().setPlaceholderText(tr("Lens Model"))
         
         self.quick_focal = QLineEdit()
         self.quick_focal.setPlaceholderText(tr("Focal Length"))
@@ -152,7 +177,7 @@ class MainWindow(QMainWindow):
         
         self.quick_film = HistoryComboBox()
         self.quick_film.setEditable(True)
-        self.quick_film.lineEdit().setPlaceholderText(tr("Film Stock"))
+        self.quick_film.editor().setPlaceholderText(tr("Film Stock"))
         
         # Initialize History / 初始化历史记录
         self._init_quick_write_history()
@@ -245,6 +270,7 @@ class MainWindow(QMainWindow):
         
         self.table_view = BorderlessTableView()
         self.table_view.setModel(self.model)
+        self.table_layout = center_layout
         center_layout.addWidget(self.table_view, stretch=0)
 
         # Placeholder (Below headers when empty) / 占位符（空态时在表头下方）
@@ -272,9 +298,9 @@ class MainWindow(QMainWindow):
         console_layout = QVBoxLayout(self.console_card)
         console_layout.setContentsMargins(15, 10, 15, 10)
         
-        console_title = QLabel(tr("Process Status"))
-        console_title.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY}; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px;")
-        console_layout.addWidget(console_title)
+        self.console_title = QLabel(tr("Process Status"))
+        self.console_title.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY}; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px;")
+        console_layout.addWidget(self.console_title)
         
         self.log_console = QPlainTextEdit()
         self.log_console.setReadOnly(True)
@@ -364,7 +390,7 @@ class MainWindow(QMainWindow):
         right_layout.setSpacing(12)
         
         self.inspector_title = QLabel(tr("Inspector"))
-        self.inspector_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Bold))
+        self.inspector_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Weight.Bold))
         self.inspector_title.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY}; text-transform: uppercase; letter-spacing: 2.5px; padding: 10px 0;")
         right_layout.addWidget(self.inspector_title)
         # 1. Thumbnail Card (置顶 - 强化居中黑盒设计)
@@ -439,7 +465,7 @@ class MainWindow(QMainWindow):
         exposure_card_layout = QVBoxLayout(exposure_card)
         
         self.exposure_label = QLabel(tr("Digital Back Display"))
-        self.exposure_label.setStyleSheet(f"""
+        self.exposure_label.setStyleSheet("""
             color: #555557; 
             font-size: 10px; 
             font-weight: 800; 
@@ -520,7 +546,7 @@ class MainWindow(QMainWindow):
             lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             lbl.setWordWrap(True)
             # Allow vertical expansion for wrapped text / 允许换行文本垂直扩展
-            lbl.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.MinimumExpanding)
+            lbl.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.MinimumExpanding)
         
         # Label style / 标签样式
         label_style = f"color: {StyleManager.COLOR_TEXT_SECONDARY}; font-size: {StyleManager.FONT_SIZE_TINY}; font-weight: {StyleManager.FONT_WEIGHT_MEDIUM}; letter-spacing: 0.5px;"
@@ -595,11 +621,10 @@ class MainWindow(QMainWindow):
         # Initialize layout state / 初始化布局状态
         self._update_layout_factors()
 
-    def on_files_dropped(self, file_paths: List[str]):
+    def on_files_dropped(self, file_paths: list[str]):
         """Callback when files are imported / 当文件被导入时的回调"""
-        unique_files = [p for p in file_paths if p not in {item.file_path for item in self.model.photos}]
+        unique_files = self.model.add_photos(file_paths)
         if unique_files:
-            self.model.add_photos(unique_files)
             self.queue_exif_read(unique_files)
             self.add_log(tr("Imported {count} file(s).").format(count=len(unique_files)))
         
@@ -613,7 +638,7 @@ class MainWindow(QMainWindow):
         is_empty = (total == 0)
         self.placeholder.setVisible(is_empty)
         
-        layout = self.table_view.parentWidget().layout()
+        layout = self.table_layout
         if is_empty:
             layout.setStretch(1, 0) # table_view
             layout.setStretch(2, 1) # placeholder
@@ -645,6 +670,7 @@ class MainWindow(QMainWindow):
         if dialog.exec():
             # Refresh anything that needs immediate update if necessary
             # 如果需要，刷新任何需要立即更新的内容
+            self.threadpool.setMaxThreadCount(get_config().get("worker_threads", 2))
             self.add_log(tr("Settings updated"))
 
     def show_about(self):
@@ -652,7 +678,7 @@ class MainWindow(QMainWindow):
         QMessageBox.about(
             self,
             tr("About DataPrism"),
-            tr("DataPrism v1.0.0\nA professional EXIF metadata editor.")
+            tr("DataPrism v{version}\nA professional EXIF metadata editor.", version=__version__)
         )
 
     # --- Worker wiring / 工作者连接 ---
@@ -676,12 +702,19 @@ class MainWindow(QMainWindow):
         
         # Connect model signals for inline editing via MainWindow delegator
         # 通过 MainWindow 委托信号连接模型的内联编辑
-        self.model.dataChangedForWrite.connect(self.start_single_write)
+        self.model.dataChangedForWrite.connect(self._submit_single)
+        self.worker.write_finished.connect(self._on_batch_write_complete)
 
-        # Ensure the thread stops when window closes
-        self.destroyed.connect(lambda: self._stop_worker())
+    def _submit_single(self, path, fields):
+        """单项写入入队 / Queue inline edits."""
+        if self._closing:
+            return
+        self._pending_single += 1
+        if not self.worker_thread.isRunning():
+            self.worker_thread.start()
+        self.start_single_write.emit(path, fields)
 
-    def queue_exif_read(self, file_paths: List[str], show_progress: bool = False, silent: bool = False):
+    def queue_exif_read(self, file_paths: list[str], show_progress: bool = False, silent: bool = False):
         """Queue EXIF read in worker thread / 在工作线程中排队读取 EXIF
         
         Args:
@@ -692,67 +725,58 @@ class MainWindow(QMainWindow):
         if not file_paths:
             return
             
-        if self._is_refreshing and silent:
-            # Skip background refreshes if already busy
+        if self._closing:
             return
-            
+        self._read_queue.append(file_paths)
         self._is_refreshing = True
         # Show progress dialog if requested
-        if show_progress:
+        if show_progress and not self.progress_dialog:
             self.progress_dialog = QProgressDialog(
                 tr("Reading EXIF data..."),
-                None,
+                "",
                 0,
                 100,
                 self
             )
-            self.progress_dialog.setWindowModality(Qt.WindowModal)
+            self.progress_dialog.setCancelButton(None)
+            self.progress_dialog.setWindowModality(Qt.WindowModality.WindowModal)
             self.progress_dialog.setWindowTitle(tr("Refresh EXIF"))
             self.progress_dialog.show()
         
         if not self.worker_thread.isRunning():
             self.worker_thread.start()
         
-        if not silent:
-            # Emit signal to run in worker thread
-            self.start_exif_read.emit(file_paths)
-        else:
-            # We can't pass 'silent' easily through typical signal path without modifying the worker signal too
-            # For now, let's just emit it. We'll modify the worker to be smarter if needed.
-            self.start_exif_read.emit(file_paths)
+        self.start_exif_read.emit(file_paths)
 
     def on_exif_read_results(self, results: dict):
-        """Handle EXIF read results / 处理 EXIF 读取结果"""
-        import time
-        # Check if this was a bulk operation
-        is_bulk = len(results) > 10
-        
-        for file_path, exif_data in results.items():
-            if isinstance(exif_data, dict):
-                self.model.set_exif_data(file_path, exif_data)
-        
-        self._is_refreshing = False
-        self._refresh_inspector()
-        
-        if self.progress_dialog:
+        """每个读请求均有终态 / Finish even after partial reads."""
+        paths = self._read_queue.popleft() if self._read_queue else list(results)
+        self._is_refreshing = bool(self._read_queue)
+        if not self._is_refreshing and self.progress_dialog:
             self.progress_dialog.close()
+            self.progress_dialog.deleteLater()
             self.progress_dialog = None
-            
-        if is_bulk:
-            self.add_log(tr("Metadata successfully synchronized and updated. / 元数据同步并更新成功。"))
+        for path in paths:
+            self.model.set_exif_data(path, results.get(path))
+        self._refresh_inspector()
+        self._finish_close()
 
-    def on_exif_write_results(self, results: dict):
-        """Handle EXIF write results (Internal/Single/Batch) / 处理 EXIF 写入结果"""
-        if results.get("batch_write"):
-            # Batch summary is handled by the temporary connection in execute_metadata_write_tasks or here
-            # We'll let MainWindow level logic handle batch status if needed
-            pass
-        elif "status" in results and results["status"] == "success" and "file" in results:
-            # Single write success
-            file_path = results["file"]
-            logger.info(f"Write successful for {file_path}")
-            self.add_log(tr("Successfully wrote metadata to {file}").format(file=file_path))
-            # Optional: silent refresh if needed
+    def on_exif_write_results(self, result: dict):
+        """单项写入结果 / Refresh after inline changes."""
+        if result.get("batch_write"):
+            return
+        self._pending_single = max(0, self._pending_single - 1)
+        self._apply_results([result])
+        self._finish_close()
+
+    def _apply_results(self, results):
+        """只确认已核对的文件 / Commit only verified rows."""
+        for item in results:
+            if item["status"] == "success":
+                self.model.mark_modified(item["file"])
+            if item.get("message") or item["status"] != "success":
+                self.add_log(f"{item['status']} · {item['file']} · {item.get('message', '')}")
+        self.queue_exif_read([item["file"] for item in results], silent=True)
 
     def on_exif_progress(self, progress: int):
         """Handle progress update / 处理进度更新
@@ -760,8 +784,8 @@ class MainWindow(QMainWindow):
         Args:
             progress: Progress percentage (0-100) / 进度百分比 (0-100)
         """
-        if self.progress_dialog:
-            self.progress_dialog.setValue(progress)
+        if self.progress_dialog and self._is_refreshing:
+            self.progress_dialog.setValue(min(progress, 99))
 
     def on_exif_error(self, error_msg: str):
         """Handle worker errors / 处理工作线程错误"""
@@ -801,7 +825,7 @@ class MainWindow(QMainWindow):
         self.info_film.setText(str(photo.film_stock or exif.get("Film", "--")))
         def format_focal(val):
             if not val or val == "--": return "--"
-            val = str(val).replace('.0 ', ' ').replace('.0', '')
+            val = str(val).replace('.0 mm', ' mm')
             if val.replace('mm', '').strip().isdigit() and 'mm' not in val.lower():
                 val = f"{val.strip()} mm"
             return val
@@ -833,8 +857,8 @@ class MainWindow(QMainWindow):
                 try:
                     clean_sh = photo.shutter_speed.replace('S', '').replace('s', '').strip()
                     s_val = float(clean_sh)
-                    shutter_display = f"{s_val:.1f}S" if s_val >= 1.0 else f"{s_val}"
-                except:
+                    shutter_display = f"{s_val}S" if s_val >= 1.0 else f"{s_val}"
+                except (TypeError, ValueError):
                     shutter_display = photo.shutter_speed
         self.info_shutter.setText(shutter_display)
         self.info_iso.setText(photo.iso or "--")
@@ -844,6 +868,8 @@ class MainWindow(QMainWindow):
     def _ensure_thumbnail(self, photo):
         """Load and cache a thumbnail for inspector / 为检查器加载并缓存缩略图"""
         if photo.thumbnail is not None:
+            if photo.file_path in self._previews:
+                self._previews.move_to_end(photo.file_path)
             self._update_display_pixmap(photo, photo.thumbnail)
             return
 
@@ -883,6 +909,10 @@ class MainWindow(QMainWindow):
         # Ensure we're still looking at the same file
         # 确保我们仍在查看同一文件
         photo.thumbnail = pixmap
+        self._previews[photo.file_path] = photo
+        while len(self._previews) > get_config().get("max_cache_size", 100):
+            _, old = self._previews.popitem(last=False)
+            old.thumbnail = None
         selected = self.table_view.selectedIndexes()
         if selected:
             current_photo = self.model.photos[selected[0].row()]
@@ -945,7 +975,26 @@ class MainWindow(QMainWindow):
         """Gracefully stop worker thread / 优雅停止工作线程"""
         if hasattr(self, "worker_thread") and self.worker_thread.isRunning():
             self.worker_thread.quit()
-            self.worker_thread.wait(2000)
+            self.worker_thread.wait()
+
+    def _finish_close(self):
+        """所有操作完成后退出 / Drain accepted operations before teardown."""
+        if self._closing and not (self._jobs or self._pending_single or self._read_queue):
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(0, self.close)
+
+    def closeEvent(self, event):
+        if not self._closing and self.isVisible() and get_config().get("confirm_on_exit", True):
+            if QMessageBox.question(self, "DataPrism", "确认退出？ / Quit DataPrism?") != QMessageBox.StandardButton.Yes:
+                event.ignore()
+                return
+        self._closing = True
+        if self._jobs or self._pending_single or self._read_queue:
+            self.setEnabled(False)
+            event.ignore()
+            return
+        self._stop_worker()
+        event.accept()
     
     def toggle_language(self):
         """Toggle UI language between Chinese and English / 在中英文之间切换界面语言"""
@@ -966,19 +1015,19 @@ class MainWindow(QMainWindow):
         self.refresh_btn.setText(tr("Refresh EXIF"))
         
         self.quick_camera_make.setPlaceholderText(tr("Camera Make"))
-        self.quick_camera_model.lineEdit().setPlaceholderText(tr("Camera Model"))
+        self.quick_camera_model.editor().setPlaceholderText(tr("Camera Model"))
         self.quick_lens_make.setPlaceholderText(tr("Lens Make"))
-        self.quick_lens_model.lineEdit().setPlaceholderText(tr("Lens Model"))
+        self.quick_lens_model.editor().setPlaceholderText(tr("Lens Model"))
         self.quick_focal.setPlaceholderText(tr("Focal Length"))
         self.quick_focal_35mm.setPlaceholderText(tr("Focal Length (35mm)"))
-        self.quick_film.lineEdit().setPlaceholderText(tr("Film Stock"))
+        self.quick_film.editor().setPlaceholderText(tr("Film Stock"))
         self.quick_apply_btn.setText(tr("Apply to All"))
         self.quick_apply_selected_btn.setText(tr("Apply to Selected"))
         
         # Update content area / 更新内容区域
         self.browse_btn.setText(tr("Add Photos"))
         self.placeholder.setText(tr("Click 'Add Photos' button to import photos"))
-        self.console_card.findChild(QLabel).setText(tr("Process Status"))
+        self.console_title.setText(tr("Process Status"))
         
         # Tooltips / 工具提示
         self.settings_btn.setToolTip(tr("Settings"))
@@ -1049,12 +1098,14 @@ class MainWindow(QMainWindow):
         try:
             # Check file type and parse accordingly
             # 根据文件类型选择解析方式
-            if file_path.endswith(('.csv', '.txt')):
+            if file_path.lower().endswith(('.csv', '.txt')):
                 from src.core.csv_parser import CSVParser
                 
                 # Parse CSV file
                 csv_parser = CSVParser(file_path)
                 headers, rows = csv_parser.parse()
+                if csv_parser.issues:
+                    raise ValueError(f"列数不符 / Unexpected field count: {csv_parser.issues[:10]}")
                 
                 if not headers or not rows:
                     QMessageBox.warning(self, tr("Import Metadata"), tr("No data found in file"))
@@ -1064,23 +1115,28 @@ class MainWindow(QMainWindow):
                 editor = MetadataEditorDialog(self.model.photos, [], headers, rows, self)
                 editor.requests_write.connect(self.execute_metadata_write_tasks)
                 editor.exec()
+                editor.deleteLater()
                 return 
             
             else:
                 # JSON import (existing logic)
                 # JSON 导入（现有逻辑）
                 progress = QProgressDialog(
-                    tr("Parsing metadata..."), 
-                    None, 
+                    tr("Parsing metadata..."),
+                    "",
                     0, 
                     0, 
                     self
                 )
-                progress.setWindowModality(Qt.WindowModal)
+                progress.setCancelButton(None)
+                progress.setWindowModality(Qt.WindowModality.WindowModal)
                 progress.show()
                 
                 parser = MetadataParser()
-                metadata_entries = parser.parse_file(file_path)
+                try:
+                    metadata_entries = parser.parse_file(file_path)
+                finally:
+                    progress.close()
                 
                 if not metadata_entries:
                     progress.close()
@@ -1093,50 +1149,48 @@ class MainWindow(QMainWindow):
             editor = MetadataEditorDialog(self.model.photos, metadata_entries, parent=self)
             editor.requests_write.connect(self.execute_metadata_write_tasks)
             editor.exec()
+            editor.deleteLater()
                 
         except Exception as e:
             QMessageBox.critical(self, tr("Import Metadata"), f"Error: {str(e)}")
             self.add_log(tr("Error importing metadata: {msg}").format(msg=str(e)))
     
-    def on_metadata_written(self):
-        """Handle metadata written successfully / 处理元数据成功写入"""
-        # Mark all photos as modified / 标记所有照片为已修改
-        for photo in self.model.photos:
-            self.model.mark_modified(photo.file_path)
-        
-        # Refresh photo data in background (silent to avoid log clutter)
-        file_paths = [photo.file_path for photo in self.model.photos]
-        self.queue_exif_read(file_paths, show_progress=False, silent=True)
-        
-        self.model.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(self.model.COLUMNS) - 1)
-        # Log will be finalized in on_exif_read_results
-
-    def execute_metadata_write_tasks(self, tasks: list):
-        """Execute batch EXIF write tasks with console logging / 在控制台记录下执行批量 EXIF 写入任务"""
-        if not tasks: return
-        
-        # Ensure worker is alive / 确保工作子线程在线
+    def execute_metadata_write_tasks(self, tasks: list, draft=None):
+        """按批次保存草稿 / Keep draft ownership per job."""
+        if not tasks or self._closing:
+            return
         if not self.worker_thread.isRunning():
             self.worker_thread.start()
-            
+        job = uuid4().hex
+        self._jobs[job] = draft
         self.add_log(tr("Initiating batch metadata write..."))
-        
-        # Connect to the completion handler with UniqueConnection to prevent redundant calls
-        self.worker.write_finished.connect(self._on_batch_write_complete, Qt.ConnectionType.UniqueConnection)
-        self.start_batch_write.emit(tasks)
+        request: list[dict] = [dict(task, job_id=job) for task in tasks]
+        request[0]["options"] = self.worker.options()
+        self.start_batch_write.emit(request)
 
     def _on_batch_write_complete(self, result):
-        """Handle batch write completion in Main Thread / 在主线程处理批量写入完成"""
-        if not result.get("batch_write"): return
-        
-        # Disconnect to prevent double firing on next op
-        try: self.worker.write_finished.disconnect(self._on_batch_write_complete)
-        except: pass
-        
-        success = result.get('success', 0)
-        QMessageBox.information(self, tr("Write Metadata"), tr("Successfully wrote metadata to {count} file(s)").format(count=success))
-        self.on_metadata_written()
-    
+        if not result.get("batch_write"):
+            return
+        job = result.get("job_id")
+        if job and job not in self._jobs:
+            return
+        draft = self._jobs.pop(job, None)
+        self._apply_results(result.get("results", []))
+        failed = result.get("failed", 0)
+        if not failed and draft and draft == self._quick_draft():
+            for widget in self._quick_fields():
+                if isinstance(widget, QComboBox):
+                    widget.setEditText("")
+                else:
+                    widget.clear()
+        msg = tr("Successfully wrote metadata to {count} file(s)").format(count=result.get("success", 0))
+        if failed:
+            msg += f"\n失败或未确认 / Failed or unverified: {failed}"
+        self.add_log(msg)
+        if not self._closing and (failed or get_config().get("show_completion_dialog", True)):
+            QMessageBox.information(self, tr("Write Metadata"), msg)
+        self._finish_close()
+
     def _init_quick_write_history(self):
         """Initialize combobox history from Config / 从配置初始化组合框历史"""
         config = get_config()
@@ -1153,21 +1207,21 @@ class MainWindow(QMainWindow):
 
         self.quick_camera_model.clear()
         self.quick_camera_model.addItems(sorted(cameras.keys()))
-        self.quick_camera_model.lineEdit().clear()
+        self.quick_camera_model.editor().clear()
         
         # Lens Models
         lenses = config.history.get_lenses()
 
         self.quick_lens_model.clear()
         self.quick_lens_model.addItems(sorted(lenses.keys()))
-        self.quick_lens_model.lineEdit().clear()
+        self.quick_lens_model.editor().clear()
         
         # Film Stocks
         films = config.history.get_films()
 
         self.quick_film.clear()
         self.quick_film.addItems(films)
-        self.quick_film.lineEdit().clear()
+        self.quick_film.editor().clear()
         
         self.quick_camera_model.blockSignals(False)
         self.quick_lens_model.blockSignals(False)
@@ -1176,7 +1230,7 @@ class MainWindow(QMainWindow):
         for combo in [self.quick_camera_model, self.quick_lens_model, self.quick_film]:
             # Must attach to the view() (the popup list) to get right-clicks on items
             view = combo.view()
-            view.setContextMenuPolicy(Qt.CustomContextMenu)
+            view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             view.customContextMenuRequested.connect(lambda pos, c=combo: self._on_history_context_menu(pos, c))
         
     def _on_camera_model_changed(self, text):
@@ -1229,11 +1283,11 @@ class MainWindow(QMainWindow):
                 self, 
                 tr("Confirm Deletion"), 
                 tr("Are you sure you want to remove '{text}' from history?").format(text=text),
-                QMessageBox.Yes | QMessageBox.No, 
-                QMessageBox.No
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No
             )
             
-            if reply == QMessageBox.Yes:
+            if reply == QMessageBox.StandardButton.Yes:
                 # Remove from UI first
                 combo.removeItem(index.row())
                 # Clear text if it matches deleted item
@@ -1263,134 +1317,45 @@ class MainWindow(QMainWindow):
                 # With HistoryComboBox, the popup might still be open, but we ensure it here
                 combo.showPopup()
 
+    def _quick_fields(self):
+        return (self.quick_camera_make, self.quick_camera_model, self.quick_lens_make,
+                self.quick_lens_model, self.quick_focal, self.quick_focal_35mm, self.quick_film)
+
+    def _quick_draft(self):
+        return tuple((w.currentText() if isinstance(w, QComboBox) else w.text()).strip()
+                     for w in self._quick_fields())
+
     def on_quick_apply(self):
-        """Batch update Camera, Lens, and Film for all photos / 批量更新所有照片的相机、镜头和胶卷信息"""
-        count = len(self.model.photos)
-        if count == 0: return
-        
-        # Ensure worker is alive before signaling / 发送信号前确保工作者线程存活
-        if not self.worker_thread.isRunning():
-            self.worker_thread.start()
-        
-        c_make = self.quick_camera_make.text().strip()
-        c_model = self.quick_camera_model.currentText().strip()
-        l_make = self.quick_lens_make.text().strip()
-        l_model = self.quick_lens_model.currentText().strip()
-        focal = self.quick_focal.text().strip()
-        focal_35 = self.quick_focal_35mm.text().strip()
-        film = self.quick_film.currentText().strip()
-        
-        if not any([c_make, c_model, l_make, l_model, focal, focal_35, film]):
-            return
-            
-        # Update History Logic / 更新历史逻辑
-        config = get_config()
-        if config.history:
-            if c_model: config.history.add_camera(c_model, c_make) # Make can be empty
-            if l_model: config.history.add_lens(l_model, l_make)
-            if film: config.history.add_film(film)
-            
-        reply = QMessageBox.question(
-            self, 
-            tr("Quick Write"), 
-            tr("Batch update {count} files?").format(count=count)
-        )
-        if reply != QMessageBox.Yes: return
-        
-        # Build batch metadata / 构建批量元数据
-        batch_meta = {}
-        if c_make: batch_meta["Make"] = c_make
-        if c_model: batch_meta["Model"] = c_model
-        if l_make: batch_meta["LensMake"] = l_make
-        if l_model: batch_meta["LensModel"] = l_model
-        if focal: batch_meta["FocalLength"] = focal
-        if focal_35: batch_meta["FocalLengthIn35mmFormat"] = focal_35
-        if film: batch_meta["Film"] = film
-        
-        # Prepare batch write tasks / 准备批量写入任务
-        write_tasks = []
-        for photo in self.model.photos:
-            # We use the internal helper to get what would be written to EXIF
-            exif_to_write = self.model._apply_metadata_internal(photo, batch_meta)
-            if exif_to_write:
-                write_tasks.append({
-                    "file_path": photo.file_path,
-                    "exif_data": exif_to_write
-                })
-        
-        if write_tasks:
-            self.add_log(tr("Applying quick write to {count} photos...").format(count=len(write_tasks)))
-            # Use the optimized batch write logic
-            self.execute_metadata_write_tasks(write_tasks)
-            
-            # Clear fields after success / 成功后清空字段
-            # Clear fields after success / 成功后清空字段
-            for edit in [self.quick_camera_make, self.quick_camera_model, self.quick_lens_make, self.quick_lens_model, self.quick_focal, self.quick_focal_35mm, self.quick_film]:
-                if isinstance(edit, QComboBox):
-                    edit.setEditText("")
-                else:
-                    edit.clear()
-        
+        self._quick_write(self.model.photos, True)
+
     def on_quick_apply_selected(self):
-        """Batch update Camera, Lens, and Film for selected photos / 批量更新选中照片的相机、镜头和胶卷信息"""
-        selection = self.table_view.selectionModel().selectedRows()
-        if not selection:
+        rows = self.table_view.selectionModel().selectedRows()
+        if not rows:
             QMessageBox.warning(self, tr("No photos selected"), tr("Please select photos first"))
             return
-            
-        data = {
-            "Make": self.quick_camera_make.text().strip(),
-            "Model": self.quick_camera_model.currentText().strip(),
-            "LensMake": self.quick_lens_make.text().strip(),
-            "LensModel": self.quick_lens_model.currentText().strip(),
-            "FocalLength": self.quick_focal.text().strip(),
-            "FocalLengthIn35mmFormat": self.quick_focal_35mm.text().strip(),
-            "Film": self.quick_film.currentText().strip()
-        }
-        
-        # Save History on Apply to Selected too
-        c_make = data.get("Make", "")
-        c_model = data.get("Model", "")
-        l_make = data.get("LensMake", "")
-        l_model = data.get("LensModel", "")
-        film = data.get("Film", "")
-        
-        config = get_config()
-        if config.history:
-            if c_model: config.history.add_camera(c_model, c_make)
-            if l_model: config.history.add_lens(l_model, l_make)
-            if film: config.history.add_film(film)
-        
-        # Remove empty values / 移除空值
-        data = {k: v for k, v in data.items() if v}
-        if not data:
+        self._quick_write([self.model.photos[i.row()] for i in rows], False)
+
+    def _quick_write(self, photos, confirm):
+        """共用快速写入校验 / Validate before submitting either quick action."""
+        draft = self._quick_draft()
+        if not photos or not any(draft):
             return
+        keys = ("Make", "Model", "LensMake", "LensModel", "FocalLength", "FocalLengthIn35mmFormat", "Film")
+        data: dict[str, str] = dict(zip(keys, draft))
+        try:
+            fields = self.model._apply_metadata_internal(photos[0], data)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Quick Write"), str(exc))
+            return
+        if confirm and QMessageBox.question(self, tr("Quick Write"),
+                tr("Batch update {count} files?").format(count=len(photos))) != QMessageBox.StandardButton.Yes:
+            return
+        history = get_config().history
+        history.add_camera(data["Model"], data["Make"])
+        history.add_lens(data["LensModel"], data["LensMake"])
+        history.add_film(data["Film"])
+        self.execute_metadata_write_tasks([dict(file_path=p.file_path, exif_data=fields) for p in photos], draft)
 
-        rows = [idx.row() for idx in selection]
-        write_tasks = []
-        for row in rows:
-            if 0 <= row < len(self.model.photos):
-                photo = self.model.photos[row]
-                exif_to_write = self.model._apply_metadata_internal(photo, data)
-                if exif_to_write:
-                    write_tasks.append({
-                        "file_path": photo.file_path,
-                        "exif_data": exif_to_write
-                    })
-
-        if write_tasks:
-            self.add_log(tr("Applying quick write to {count} selected photos...").format(count=len(write_tasks)))
-            # Use the optimized batch write logic
-            self.execute_metadata_write_tasks(write_tasks)
-            
-            # Clear fields after success / 成功后清空字段
-            # Clear fields / 清空字段
-            for edit in [self.quick_camera_make, self.quick_camera_model, self.quick_lens_make, self.quick_lens_model, self.quick_focal, self.quick_focal_35mm, self.quick_film]:
-                if isinstance(edit, QComboBox):
-                    edit.setEditText("")
-                else:
-                    edit.clear()
-            
     def show_context_menu(self, pos):
         """Show context menu for table view / 显示表格右键菜单"""
         if not self.table_view.selectionModel().hasSelection():
@@ -1415,13 +1380,15 @@ class MainWindow(QMainWindow):
             self,
             tr("Remove"),
             tr("Remove selected photos?"),
-            QMessageBox.Yes | QMessageBox.No
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         
-        if reply == QMessageBox.Yes:
+        if reply == QMessageBox.StandardButton.Yes:
             # Sort rows in reverse order to avoid index issues during removal
             rows = sorted([index.row() for index in selection], reverse=True)
             for row in rows:
+                self._previews.pop(self.model.photos[row].file_path, None)
+                self._loading_thumbnails.pop(self.model.photos[row].file_path, None)
                 self.model.removeRow(row)
             
             # Update placeholder visibility

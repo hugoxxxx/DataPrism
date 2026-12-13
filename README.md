@@ -20,6 +20,13 @@ DataPrism is a tool for managing photo EXIF metadata (元数据管理工具). It
 - **Bilingual / 双语界面**: Full support for English and Simplified Chinese (完整支持中英文界面).
 - **Core Stability / 核心稳定性**: Improved ExifTool robustness and parsing accuracy (增强了 ExifTool 的鲁棒性及元数据解析精度).
 
+## v1.2.1 · 写入核对 / Write verification
+
+- 每批新增照片按文件名排序，追加到现有列表后。可在编辑器拖放或倒序，取消不改变主表。 / Each import appends files in filename order. Reordering in the editor leaves the main table unchanged.
+- 关闭“覆盖原文件”后，新提交的任务保留 ExifTool 原件备份。快速写入胶卷会按设计更新备注与描述。 / Disable overwrite to keep ExifTool backups. Quick film edits intentionally replace comments and descriptions.
+- 按文件回读核对。失败或未确认时先检查日志和磁盘内容，再决定是否重试。 / Check the log and disk before retrying failed or unverified files.
+- Windows 在装好开发依赖后运行 `python docs/audit/evidence/run.py`。附加 `--bench` 测试 36、100、500 张。macOS 另需原生 ExifTool。 / With development dependencies installed, use the Windows runner above. macOS requires native ExifTool.
+
 ## 🆕 What's New in v1.2.0
 - **📦 Zero-Dependency / 零依赖内置引擎**:
   - **Embedded ExifTool**: Bundled the ExifTool engine directly into the binary (内置 ExifTool 引擎，真正实现“开箱即用”，无需手动安装配置).

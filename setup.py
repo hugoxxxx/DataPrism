@@ -1,31 +1,24 @@
-"""
-Setup configuration for DataPrism
-DataPrism 的设置配置
-"""
+"""安装入口 / Package the app and its runtime resources."""
 
-from setuptools import setup, find_packages
+import re
+from pathlib import Path
+
+from setuptools import find_packages, setup
+
+match = re.search(r'__version__ = "([^"]+)"', Path("src/__init__.py").read_text(encoding="utf8"))
+if not match:
+    raise ValueError("Missing version")
+version = match[1]
+resources = [p.relative_to("src").as_posix() for p in Path("src/resources").rglob("*") if p.is_file()]
 
 setup(
     name="DataPrism",
-    version="1.0.0",
-    description="A lightweight, high-aesthetic, high-performance ExifTool GUI station",
-    author="Your Name",
-    packages=find_packages(),
+    version=version,
+    description="ExifTool metadata editor for film photography",
+    packages=find_packages(include=["src", "src.*"]),
+    package_data={"src": resources},
     python_requires=">=3.10",
-    install_requires=[
-        "PySide6>=6.10.0",
-        "piexif>=1.1.3",
-        "Pillow>=11.0.0",
-    ],
-    extras_require={
-        "dev": [
-            "pytest>=8.0.0",
-            "pytest-cov>=4.1.0",
-        ]
-    },
-    entry_points={
-        "console_scripts": [
-            "dataprism=main:main",
-        ]
-    }
+    install_requires=["PySide6>=6.10.0", "piexif>=1.1.3", "Pillow>=11.0.0"],
+    extras_require={"dev": ["pytest>=8", "pytest-cov>=4.1", "pytest-qt", "hypothesis", "psutil"]},
+    entry_points={"console_scripts": ["dataprism=src.app:main"]},
 )

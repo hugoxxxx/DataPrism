@@ -1,0 +1,443 @@
+benchmark_performance.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+benchmark_performance.py:13:1: I001 [*] Import block is un-sorted or un-formatted
+benchmark_performance.py:22:18: PLW1510 `subprocess.run` without explicit `check` argument
+benchmark_performance.py:43:9: PLW1510 `subprocess.run` without explicit `check` argument
+benchmark_performance.py:100:15: F541 [*] f-string without any placeholders
+build.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+build_debug.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+debug_table_view.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+debug_table_view.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+debug_table_view.py:13:27: F401 [*] `PySide6.QtGui.QColor` imported but unused
+debug_table_view.py:25:31: B008 Do not perform function call `QModelIndex` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+debug_table_view.py:28:34: B008 Do not perform function call `QModelIndex` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+generate_icon.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+generate_test_tiffs.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+main.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+main.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+main.py:13:44: F401 [*] `src.utils.logger.get_logger` imported but unused
+main.py:14:42: F401 [*] `src.core.config.get_config` imported but unused
+main.py:40:12: BLE001 Do not catch blind exception: `Exception`
+reproduce_issue.py:2:1: I001 [*] Import block is un-sorted or un-formatted
+reproduce_issue.py:8:8: PLR0402 [*] Use `from src.utils import gps_utils` in lieu of alias
+setup.py:6:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\app_context.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\app_context.py:8:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\core\app_context.py:8:1: UP035 `typing.Type` is deprecated, use `type` instead
+src\core\app_context.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\app_context.py:8:31: F401 [*] `typing.Type` imported but unused
+src\core\app_context.py:26:16: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\app_context.py:26:33: RUF012 Mutable default value for class attribute
+src\core\command_history.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\command_history.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\command_history.py:9:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\core\command_history.py:9:1: UP035 `typing.List` is deprecated, use `list` instead
+src\core\command_history.py:9:20: F401 [*] `typing.List` imported but unused
+src\core\command_history.py:22:9: PIE790 [*] Unnecessary `pass` statement
+src\core\command_history.py:27:9: PIE790 [*] Unnecessary `pass` statement
+src\core\command_history.py:32:9: PIE790 [*] Unnecessary `pass` statement
+src\core\command_history.py:44:19: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\command_history.py:45:19: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\config.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\config.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\config.py:13:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\core\config.py:13:1: UP035 `typing.List` is deprecated, use `list` instead
+src\core\config.py:75:20: BLE001 Do not catch blind exception: `Exception`
+src\core\config.py:92:16: BLE001 Do not catch blind exception: `Exception`
+src\core\config.py:100:16: BLE001 Do not catch blind exception: `Exception`
+src\core\config.py:127:9: SIM102 Use a single `if` statement instead of nested `if` statements
+src\core\config.py:133:9: SIM102 Use a single `if` statement instead of nested `if` statements
+src\core\config.py:139:9: SIM102 Use a single `if` statement instead of nested `if` statements
+src\core\config.py:144:30: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\config.py:147:29: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\config.py:150:28: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\config.py:170:22: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\config.py:171:23: UP045 [*] Use `X | None` for type annotations
+src\core\config.py:208:20: BLE001 Do not catch blind exception: `Exception`
+src\core\config.py:228:16: BLE001 Do not catch blind exception: `Exception`
+src\core\config.py:243:16: BLE001 Do not catch blind exception: `Exception`
+src\core\config.py:314:16: BLE001 Do not catch blind exception: `Exception`
+src\core\config.py:330:26: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\config.py:341:19: UP045 [*] Use `X | None` for type annotations
+src\core\csv_converter.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\csv_converter.py:8:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\core\csv_converter.py:8:1: UP035 `typing.List` is deprecated, use `list` instead
+src\core\csv_converter.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\csv_converter.py:8:32: F401 [*] `typing.Optional` imported but unused
+src\core\csv_converter.py:19:32: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\csv_converter.py:19:37: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\csv_converter.py:20:31: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\csv_converter.py:21:29: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\csv_converter.py:21:38: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\csv_parser.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\csv_parser.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\csv_parser.py:9:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\core\csv_parser.py:9:1: UP035 `typing.List` is deprecated, use `list` instead
+src\core\csv_parser.py:9:1: UP035 `typing.Tuple` is deprecated, use `tuple` instead
+src\core\csv_parser.py:10:21: F401 [*] `pathlib.Path` imported but unused
+src\core\csv_parser.py:58:24: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+src\core\csv_parser.py:58:30: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\csv_parser.py:58:41: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\csv_parser.py:58:46: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\csv_parser.py:91:49: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\csv_parser.py:91:54: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\exif_worker.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\exif_worker.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\exif_worker.py:8:28: F401 [*] `PySide6.QtCore.QThread` imported but unused
+src\core\exif_worker.py:9:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\core\exif_worker.py:9:1: UP035 `typing.List` is deprecated, use `list` instead
+src\core\exif_worker.py:23:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\exif_worker.py:48:39: RUF013 PEP 484 prohibits implicit `Optional`
+src\core\exif_worker.py:74:26: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\exif_worker.py:74:31: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\exif_worker.py:76:27: UP045 [*] Use `X | None` for type annotations
+src\core\exif_worker.py:76:36: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\exif_worker.py:78:37: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\exif_worker.py:106:22: PLW1510 `subprocess.run` without explicit `check` argument
+src\core\exif_worker.py:137:24: BLE001 Do not catch blind exception: `Exception`
+src\core\exif_worker.py:148:20: G201 Logging `.exception(...)` should be used instead of `.error(..., exc_info=True)`
+src\core\exif_worker.py:149:60: RUF010 [*] Use explicit conversion flag
+src\core\exif_worker.py:155:49: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\exif_worker.py:168:22: PLW1510 `subprocess.run` without explicit `check` argument
+src\core\exif_worker.py:185:16: BLE001 Do not catch blind exception: `Exception`
+src\core\exif_worker.py:189:45: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\exif_worker.py:209:26: PLW1510 `subprocess.run` without explicit `check` argument
+src\core\exif_worker.py:232:49: F841 [*] Local variable `e` is assigned to but never used
+src\core\exif_worker.py:242:20: BLE001 Do not catch blind exception: `Exception`
+src\core\exif_worker.py:254:53: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\exif_worker.py:291:16: BLE001 Do not catch blind exception: `Exception`
+src\core\exif_worker.py:293:54: RUF010 [*] Use explicit conversion flag
+src\core\exif_worker.py:297:45: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\exif_worker.py:297:50: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\exif_worker.py:353:30: PLW1510 `subprocess.run` without explicit `check` argument
+src\core\exif_worker.py:368:24: BLE001 Do not catch blind exception: `Exception`
+src\core\exif_worker.py:377:13: F841 Local variable `results` is assigned to but never used
+src\core\exif_worker.py:398:21: SIM113 Use `enumerate()` for index variable `completed` in `for` loop
+src\core\exif_worker.py:419:70: RUF010 [*] Use explicit conversion flag
+src\core\integration_example.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\integration_example.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\integration_example.py:8:37: F401 [*] `PySide6.QtCore.Qt` imported but unused
+src\core\integration_example.py:156:5: I001 [*] Import block is un-sorted or un-formatted
+src\core\json_matcher.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\json_matcher.py:8:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\core\json_matcher.py:8:1: UP035 `typing.List` is deprecated, use `list` instead
+src\core\json_matcher.py:8:1: UP035 `typing.Tuple` is deprecated, use `tuple` instead
+src\core\json_matcher.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\json_matcher.py:10:21: F401 [*] `pathlib.Path` imported but unused
+src\core\json_matcher.py:38:17: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:39:22: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:40:10: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:40:15: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+src\core\json_matcher.py:40:32: UP045 [*] Use `X | None` for type annotations
+src\core\json_matcher.py:53:18: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:53:23: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+src\core\json_matcher.py:53:40: UP045 [*] Use `X | None` for type annotations
+src\core\json_matcher.py:73:17: SIM102 Use a single `if` statement instead of nested `if` statements
+src\core\json_matcher.py:91:17: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:92:22: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:93:10: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:93:15: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+src\core\json_matcher.py:93:32: UP045 [*] Use `X | None` for type annotations
+src\core\json_matcher.py:108:18: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:108:23: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+src\core\json_matcher.py:108:40: UP045 [*] Use `X | None` for type annotations
+src\core\json_matcher.py:123:17: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:124:22: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:126:10: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:126:15: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+src\core\json_matcher.py:126:32: UP045 [*] Use `X | None` for type annotations
+src\core\json_matcher.py:166:57: UP045 [*] Use `X | None` for type annotations
+src\core\json_matcher.py:189:24: BLE001 Do not catch blind exception: `Exception`
+src\core\json_matcher.py:197:18: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_matcher.py:197:23: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+src\core\json_matcher.py:197:40: UP045 [*] Use `X | None` for type annotations
+src\core\json_matcher.py:198:10: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\json_parser.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\json_parser.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\json_parser.py:9:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\core\json_parser.py:9:1: UP035 `typing.List` is deprecated, use `list` instead
+src\core\json_parser.py:24:16: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:25:19: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:28:13: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:29:11: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:32:15: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:33:20: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:34:10: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:37:17: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:40:19: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:41:12: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:42:15: UP045 [*] Use `X | None` for type annotations
+src\core\json_parser.py:45:15: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\json_parser.py:56:23: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_parser.py:58:45: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\json_parser.py:91:17: TRY004 Prefer `TypeError` exception for invalid type
+src\core\json_parser.py:103:35: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\json_parser.py:119:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\json_parser.py:134:25: E722 Do not use bare `except`
+src\core\json_parser.py:134:25: S112 `try`-`except`-`continue` detected, consider logging the exception
+src\core\json_parser.py:139:24: BLE001 Do not catch blind exception: `Exception`
+src\core\json_parser.py:149:17: E722 Do not use bare `except`
+src\core\json_parser.py:149:17: S110 `try`-`except`-`pass` detected, consider logging the exception
+src\core\json_parser.py:156:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\json_parser.py:163:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\json_parser.py:188:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\json_parser.py:208:30: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\metadata_parser.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\metadata_parser.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\metadata_parser.py:12:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\core\metadata_parser.py:12:1: UP035 `typing.List` is deprecated, use `list` instead
+src\core\metadata_parser.py:16:8: PLR0402 [*] Use `from src.utils import gps_utils` in lieu of alias
+src\core\metadata_parser.py:26:18: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:27:19: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:28:16: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:29:17: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:30:15: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:31:20: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:32:10: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:33:17: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:34:19: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:35:24: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:36:16: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:37:16: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:38:15: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:39:19: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:40:12: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:51:23: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\metadata_parser.py:53:45: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\metadata_parser.py:75:46: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\metadata_parser.py:117:37: F541 [*] f-string without any placeholders
+src\core\metadata_parser.py:122:17: TRY004 Prefer `TypeError` exception for invalid type
+src\core\metadata_parser.py:173:20: BLE001 Do not catch blind exception: `Exception`
+src\core\metadata_parser.py:180:45: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\metadata_parser.py:209:35: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\metadata_parser.py:216:9: F841 Local variable `camera_fields` is assigned to but never used
+src\core\metadata_parser.py:217:9: F841 Local variable `lens_fields` is assigned to but never used
+src\core\metadata_parser.py:231:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:238:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:243:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:248:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:253:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:258:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:263:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:268:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:274:45: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\metadata_parser.py:310:38: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\metadata_parser.py:337:54: UP045 [*] Use `X | None` for type annotations
+src\core\metadata_parser.py:337:63: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\metadata_parser.py:337:68: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\metadata_parser.py:348:35: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\metadata_parser.py:348:60: RUF013 PEP 484 prohibits implicit `Optional`
+src\core\metadata_parser.py:348:60: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\metadata_parser.py:383:20: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:388:32: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:462:21: E722 Do not use bare `except`
+src\core\metadata_parser.py:462:21: S110 `try`-`except`-`pass` detected, consider logging the exception
+src\core\metadata_parser.py:479:25: E722 Do not use bare `except`
+src\core\metadata_parser.py:479:25: S112 `try`-`except`-`continue` detected, consider logging the exception
+src\core\metadata_parser.py:481:20: BLE001 Do not catch blind exception: `Exception`
+src\core\metadata_parser.py:526:20: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:548:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:551:17: E722 Do not use bare `except`
+src\core\metadata_parser.py:551:17: S110 `try`-`except`-`pass` detected, consider logging the exception
+src\core\metadata_parser.py:557:16: RUF019 [*] Unnecessary key check before dictionary access
+src\core\metadata_parser.py:563:30: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\photo_model.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\photo_model.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\photo_model.py:9:36: F401 [*] `PySide6.QtGui.QColor` imported but unused
+src\core\photo_model.py:9:44: F401 [*] `PySide6.QtGui.QPainter` imported but unused
+src\core\photo_model.py:9:54: F401 [*] `PySide6.QtGui.QBrush` imported but unused
+src\core\photo_model.py:10:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\core\photo_model.py:10:1: UP035 `typing.List` is deprecated, use `list` instead
+src\core\photo_model.py:14:8: F401 [*] `re` imported but unused
+src\core\photo_model.py:15:8: PLR0402 [*] Use `from src.utils import gps_utils` in lieu of alias
+src\core\photo_model.py:31:16: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\photo_model.py:32:16: UP045 [*] Use `X | None` for type annotations
+src\core\photo_model.py:37:15: UP045 [*] Use `X | None` for type annotations
+src\core\photo_model.py:38:20: UP045 [*] Use `X | None` for type annotations
+src\core\photo_model.py:39:10: UP045 [*] Use `X | None` for type annotations
+src\core\photo_model.py:40:17: UP045 [*] Use `X | None` for type annotations
+src\core\photo_model.py:41:19: UP045 [*] Use `X | None` for type annotations
+src\core\photo_model.py:42:24: UP045 [*] Use `X | None` for type annotations
+src\core\photo_model.py:43:15: UP045 [*] Use `X | None` for type annotations
+src\core\photo_model.py:44:20: UP045 [*] Use `X | None` for type annotations
+src\core\photo_model.py:64:15: RUF012 Mutable default value for class attribute
+src\core\photo_model.py:73:22: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\photo_model.py:74:26: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\photo_model.py:74:36: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\photo_model.py:77:31: B008 Do not perform function call `QModelIndex` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+src\core\photo_model.py:81:34: B008 Do not perform function call `QModelIndex` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+src\core\photo_model.py:119:9: F841 Local variable `attr_name` is assigned to but never used
+src\core\photo_model.py:139:17: F841 Local variable `exif_val` is assigned to but never used
+src\core\photo_model.py:253:70: B008 Do not perform function call `QModelIndex` in parameter defaults; instead, perform the call within the function, or read the default from a module-level singleton variable
+src\core\photo_model.py:325:25: E722 Do not use bare `except`
+src\core\photo_model.py:378:38: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\photo_model.py:399:56: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\photo_model.py:424:65: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\photo_model.py:434:13: E722 Do not use bare `except`
+src\core\photo_model.py:453:17: E722 Do not use bare `except`
+src\core\photo_model.py:471:17: E722 Do not use bare `except`
+src\core\photo_model.py:480:13: E722 Do not use bare `except`
+src\core\photo_model.py:538:58: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\photo_model.py:538:63: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\photo_model.py:570:51: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\photo_model.py:570:72: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\photo_model.py:599:57: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\photo_model.py:599:76: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\core\photo_model.py:637:17: E722 Do not use bare `except`
+src\core\photo_model.py:645:17: E722 Do not use bare `except`
+src\core\photo_model.py:679:37: UP006 [*] Use `list` instead of `List` for type annotation
+src\core\thumbnail_worker.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\core\thumbnail_worker.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\core\thumbnail_worker.py:9:41: F401 [*] `PySide6.QtGui.QPixmap` imported but unused
+src\core\thumbnail_worker.py:44:13: SIM102 Use a single `if` statement instead of nested `if` statements
+src\core\thumbnail_worker.py:65:16: BLE001 Do not catch blind exception: `Exception`
+src\ui\borderless_delegate.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\ui\borderless_delegate.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\ui\borderless_delegate.py:70:9: E722 Do not use bare `except`
+src\ui\borderless_style.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\ui\borderless_style.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\ui\borderless_style.py:9:28: F401 [*] `PySide6.QtCore.QRect` imported but unused
+src\ui\borderless_style.py:10:27: F401 [*] `PySide6.QtGui.QPalette` imported but unused
+src\ui\borderless_table_view.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src\ui\borderless_table_view.py:2:32: F401 [*] `PySide6.QtCore.QRect` imported but unused
+src\ui\borderless_table_view.py:2:39: F401 [*] `PySide6.QtCore.QPoint` imported but unused
+src\ui\borderless_table_view.py:3:45: F401 [*] `PySide6.QtGui.QPen` imported but unused
+src\ui\debug_delegate.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\ui\debug_delegate.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\ui\debug_delegate.py:10:27: F401 [*] `PySide6.QtGui.QPainter` imported but unused
+src\ui\main_window.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\ui\main_window.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\ui\main_window.py:9:1: UP035 `typing.List` is deprecated, use `list` instead
+src\ui\main_window.py:10:8: F401 [*] `re` imported but unused
+src\ui\main_window.py:16:35: F401 [*] `PySide6.QtWidgets.QDialog` imported but unused
+src\ui\main_window.py:17:16: F401 [*] `PySide6.QtWidgets.QMenu` imported but unused
+src\ui\main_window.py:20:55: F401 [*] `PySide6.QtGui.QImageReader` imported but unused
+src\ui\main_window.py:25:34: F401 [*] `src.core.json_parser.FilmLogParser` imported but unused
+src\ui\main_window.py:26:35: F401 [*] `src.core.json_matcher.PhotoMatcher` imported but unused
+src\ui\main_window.py:64:9: SIM102 Use a single `if` statement instead of nested `if` statements
+src\ui\main_window.py:442:43: F541 [*] f-string without any placeholders
+src\ui\main_window.py:598:44: UP006 [*] Use `list` instead of `List` for type annotation
+src\ui\main_window.py:684:43: UP006 [*] Use `list` instead of `List` for type annotation
+src\ui\main_window.py:726:16: F401 [*] `time` imported but unused
+src\ui\main_window.py:837:17: E722 Do not use bare `except`
+src\ui\main_window.py:1097:16: BLE001 Do not catch blind exception: `Exception`
+src\ui\main_window.py:1098:73: RUF010 [*] Use explicit conversion flag
+src\ui\main_window.py:1134:9: E722 Do not use bare `except`
+src\ui\main_window.py:1134:9: S110 `try`-`except`-`pass` detected, consider logging the exception
+src\ui\match_dialog.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\ui\match_dialog.py:8:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\ui\match_dialog.py:8:1: UP035 `typing.List` is deprecated, use `list` instead
+src\ui\match_dialog.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\ui\match_dialog.py:11:39: F401 [*] `PySide6.QtWidgets.QComboBox` imported but unused
+src\ui\match_dialog.py:28:17: UP006 [*] Use `list` instead of `List` for type annotation
+src\ui\match_dialog.py:29:22: UP006 [*] Use `list` instead of `List` for type annotation
+src\ui\match_dialog.py:30:18: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\ui\match_dialog.py:30:28: UP045 [*] Use `X | None` for type annotations
+src\ui\match_dialog.py:220:9: I001 [*] Import block is un-sorted or un-formatted
+src\ui\match_dialog.py:256:24: BLE001 Do not catch blind exception: `Exception`
+src\ui\match_dialog.py:256:37: F841 [*] Local variable `e` is assigned to but never used
+src\ui\match_dialog.py:281:40: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\ui\match_dialog.py:281:50: UP045 [*] Use `X | None` for type annotations
+src\ui\metadata_editor_dialog.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\ui\metadata_editor_dialog.py:8:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\ui\metadata_editor_dialog.py:8:1: UP035 `typing.List` is deprecated, use `list` instead
+src\ui\metadata_editor_dialog.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\ui\metadata_editor_dialog.py:8:32: F401 [*] `typing.Optional` imported but unused
+src\ui\metadata_editor_dialog.py:9:22: F401 [*] `datetime.datetime` imported but unused
+src\ui\metadata_editor_dialog.py:9:32: F401 [*] `datetime.timedelta` imported but unused
+src\ui\metadata_editor_dialog.py:10:8: F401 [*] `re` imported but unused
+src\ui\metadata_editor_dialog.py:15:50: F401 [*] `PySide6.QtWidgets.QSlider` imported but unused
+src\ui\metadata_editor_dialog.py:16:5: F401 [*] `PySide6.QtWidgets.QTableWidget` imported but unused
+src\ui\metadata_editor_dialog.py:16:19: F401 [*] `PySide6.QtWidgets.QTableWidgetItem` imported but unused
+src\ui\metadata_editor_dialog.py:16:50: F401 [*] `PySide6.QtWidgets.QProgressDialog` imported but unused
+src\ui\metadata_editor_dialog.py:16:67: F401 [*] `PySide6.QtWidgets.QHeaderView` imported but unused
+src\ui\metadata_editor_dialog.py:17:5: F401 [*] `PySide6.QtWidgets.QApplication` imported but unused
+src\ui\metadata_editor_dialog.py:17:49: F401 [*] `PySide6.QtWidgets.QSizePolicy` imported but unused
+src\ui\metadata_editor_dialog.py:17:62: F401 [*] `PySide6.QtWidgets.QToolButton` imported but unused
+src\ui\metadata_editor_dialog.py:19:32: F401 [*] `PySide6.QtCore.QThread` imported but unused
+src\ui\metadata_editor_dialog.py:20:43: F401 [*] `PySide6.QtGui.QColor` imported but unused
+src\ui\metadata_editor_dialog.py:20:51: F401 [*] `PySide6.QtGui.QImageReader` imported but unused
+src\ui\metadata_editor_dialog.py:23:8: F401 [*] `logging` imported but unused
+src\ui\metadata_editor_dialog.py:27:34: F401 [*] `src.core.exif_worker.ExifToolWorker` imported but unused
+src\ui\metadata_editor_dialog.py:29:8: PLR0402 [*] Use `from src.utils import gps_utils` in lieu of alias
+src\ui\metadata_editor_dialog.py:49:17: UP006 [*] Use `list` instead of `List` for type annotation
+src\ui\metadata_editor_dialog.py:50:27: UP006 [*] Use `list` instead of `List` for type annotation
+src\ui\metadata_editor_dialog.py:51:22: RUF013 PEP 484 prohibits implicit `Optional`
+src\ui\metadata_editor_dialog.py:51:22: UP006 [*] Use `list` instead of `List` for type annotation
+src\ui\metadata_editor_dialog.py:52:19: RUF013 PEP 484 prohibits implicit `Optional`
+src\ui\metadata_editor_dialog.py:52:19: UP006 [*] Use `list` instead of `List` for type annotation
+src\ui\metadata_editor_dialog.py:52:24: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\ui\metadata_editor_dialog.py:81:9: PIE790 [*] Unnecessary `pass` statement
+src\ui\metadata_editor_dialog.py:586:13: E722 Do not use bare `except`
+src\ui\metadata_editor_dialog.py:586:13: S110 `try`-`except`-`pass` detected, consider logging the exception
+src\ui\metadata_editor_dialog.py:679:13: E722 Do not use bare `except`
+src\ui\metadata_editor_dialog.py:685:13: E722 Do not use bare `except`
+src\ui\metadata_editor_dialog.py:722:57: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\ui\settings_dialog.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\ui\settings_dialog.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\ui\style_manager.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\ui\style_manager.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\ui\style_manager.py:10:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\ui\style_manager.py:20:13: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\ui\style_manager.py:20:30: RUF012 Mutable default value for class attribute
+src\ui\style_manager.py:57:16: BLE001 Do not catch blind exception: `Exception`
+src\ui\style_manager.py:115:5: F811 Redefinition of unused `COLOR_BG_MAIN` from line 82: `COLOR_BG_MAIN` redefined here
+src\ui\style_manager.py:116:5: F811 Redefinition of unused `COLOR_BG_CARD` from line 84: `COLOR_BG_CARD` redefined here
+src\ui\style_manager.py:117:5: F811 Redefinition of unused `COLOR_BG_SIDEBAR` from line 86: `COLOR_BG_SIDEBAR` redefined here
+src\ui\style_manager.py:118:5: F811 Redefinition of unused `COLOR_ACCENT` from line 88: `COLOR_ACCENT` redefined here
+src\ui\style_manager.py:119:5: F811 Redefinition of unused `COLOR_TEXT_PRIMARY` from line 90: `COLOR_TEXT_PRIMARY` redefined here
+src\ui\style_manager.py:120:5: F811 Redefinition of unused `COLOR_TEXT_SECONDARY` from line 92: `COLOR_TEXT_SECONDARY` redefined here
+src\ui\style_manager.py:121:5: F811 Redefinition of unused `COLOR_BORDER` from line 94: `COLOR_BORDER` redefined here
+src\ui\style_manager.py:123:5: F811 Redefinition of unused `FONT_FAMILY_MAIN` from line 98: `FONT_FAMILY_MAIN` redefined here
+src\ui\style_manager.py:124:5: F811 Redefinition of unused `FONT_FAMILY_MONO` from line 100: `FONT_FAMILY_MONO` redefined here
+src\ui\style_manager.py:129:5: F811 Redefinition of unused `FONT_SIZE_BODY` from line 102: `FONT_SIZE_BODY` redefined here
+src\ui\style_manager.py:130:5: F811 Redefinition of unused `FONT_SIZE_SMALL` from line 104: `FONT_SIZE_SMALL` redefined here
+src\ui\style_manager.py:131:5: F811 Redefinition of unused `FONT_SIZE_TINY` from line 106: `FONT_SIZE_TINY` redefined here
+src\ui\style_manager.py:132:5: F811 Redefinition of unused `FONT_SIZE_LCD` from line 108: `FONT_SIZE_LCD` redefined here
+src\utils\argfile_util.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\utils\argfile_util.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\utils\argfile_util.py:10:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\utils\argfile_util.py:10:1: UP035 `typing.List` is deprecated, use `list` instead
+src\utils\argfile_util.py:19:38: UP006 [*] Use `list` instead of `List` for type annotation
+src\utils\argfile_util.py:53:40: UP006 [*] Use `list` instead of `List` for type annotation
+src\utils\argfile_util.py:53:45: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\utils\argfile_util.py:112:13: S110 `try`-`except`-`pass` detected, consider logging the exception
+src\utils\argfile_util.py:112:20: BLE001 Do not catch blind exception: `Exception`
+src\utils\gps_utils.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\utils\gps_utils.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\utils\gps_utils.py:9:1: UP035 `typing.Tuple` is deprecated, use `tuple` instead
+src\utils\gps_utils.py:11:26: UP007 [*] Use `X | Y` for type annotations
+src\utils\gps_utils.py:11:60: UP045 [*] Use `X | None` for type annotations
+src\utils\gps_utils.py:12:25: UP007 [*] Use `X | Y` for type annotations
+src\utils\gps_utils.py:12:59: UP045 [*] Use `X | None` for type annotations
+src\utils\gps_utils.py:13:44: UP045 [*] Use `X | None` for type annotations
+src\utils\gps_utils.py:24:16: RUF034 Useless `if`-`else` condition
+src\utils\gps_utils.py:31:16: RUF034 Useless `if`-`else` condition
+src\utils\gps_utils.py:37:50: UP045 [*] Use `X | None` for type annotations
+src\utils\gps_utils.py:64:46: UP045 [*] Use `X | None` for type annotations
+src\utils\gps_utils.py:64:55: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+src\utils\gps_utils.py:117:43: UP045 [*] Use `X | None` for type annotations
+src\utils\gps_utils.py:117:52: UP006 [*] Use `tuple` instead of `Tuple` for type annotation
+src\utils\gps_utils.py:117:65: UP045 [*] Use `X | None` for type annotations
+src\utils\gps_utils.py:117:82: UP045 [*] Use `X | None` for type annotations
+src\utils\gps_utils.py:117:99: UP045 [*] Use `X | None` for type annotations
+src\utils\gps_utils.py:146:5: E722 Do not use bare `except`
+src\utils\i18n.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\utils\i18n.py:9:1: UP035 `typing.Dict` is deprecated, use `dict` instead
+src\utils\i18n.py:21:28: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\utils\i18n.py:21:38: UP006 [*] Use `dict` instead of `Dict` for type annotation
+src\utils\i18n.py:219:9: E722 Do not use bare `except`
+src\utils\i18n.py:219:9: S110 `try`-`except`-`pass` detected, consider logging the exception
+src\utils\logger.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\utils\logger.py:8:1: I001 [*] Import block is un-sorted or un-formatted
+src\utils\logger.py:11:22: F401 [*] `datetime.datetime` imported but unused
+src\utils\logger.py:84:12: SIM101 Multiple `isinstance` calls for `handler`, merge into a single call
+src\utils\resource_mgr.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+src\utils\resource_mgr.py:3:21: F401 [*] `pathlib.Path` imported but unused
+src\utils\resource_mgr.py:14:12: BLE001 Do not catch blind exception: `Exception`
+src\utils\validators.py:2:1: UP009 [*] UTF-8 encoding declaration is unnecessary
+src\utils\validators.py:9:20: F401 [*] `typing.Optional` imported but unused
+verify_v1_1.py:1:1: I001 [*] Import block is un-sorted or un-formatted
+verify_v1_1.py:4:8: F401 [*] `json` imported but unused
+verify_v1_1.py:10:1: I001 [*] Import block is un-sorted or un-formatted
+Found 441 errors.
+[*] 308 fixable with `--fix` (10 unsafe fixes available with `--fix --unsafe-fixes`).

@@ -1,0 +1,608 @@
+import os
+
+if (
+    os.environ.get("DP_AUDIT_WORK") != os.getcwd()
+    or os.environ.get("APPDATA") != os.getcwd()
+):
+    raise SystemExit("Use run.py / 请通过 run.py 启动")
+
+"""Behavioral checks on synthetic files only. 仅检查合成文件。"""
+
+import json
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+from PIL import Image
+from PySide6.QtCore import QThreadPool
+from PySide6.QtWidgets import QMessageBox
+from src.core.config import Config, get_config
+from src.core.csv_converter import CSVConverter
+from src.core.csv_parser import CSVParser
+from src.core.exif_worker import ExifToolWorker
+from src.core.metadata_parser import MetadataEntry, MetadataParser
+from src.core.photo_model import PhotoDataModel
+from src.ui.main_window import MainWindow
+from src.ui.metadata_editor_dialog import MetadataEditorDialog as Editor
+from src.utils import gps_utils as gps
+from src.utils.validators import MetadataValidator as V
+
+
+@pytest.fixture
+def photo(tmp_path):
+    def create(name="a.jpg"):
+        f = tmp_path / name
+        ex = Image.Exif()
+        ex[315] = "Original"
+        Image.new("RGB", (64, 64), "blue").save(f, exif=ex)
+        return str(f)
+
+    return create
+
+
+def model(*paths):
+    m = PhotoDataModel()
+    m.add_photos(list(paths))
+    return m
+
+
+def batch(*pairs):
+    w = ExifToolWorker()
+    w.batch_write_exif([dict(file_path=f, exif_data=data) for f, data in pairs])
+    return w.last_result
+
+
+def tag(f, key):
+    with Image.open(f) as im:
+        return im.getexif().get(key)
+
+
+def test_mixed(photo):
+    f = photo()
+    r = batch((f, {"Model": "Good"}), (f + ".missing", {"Model": "Bad"}))
+    assert tag(f, 272) == "Good"
+    assert r["success"] == 1, r
+
+
+def test_partial_read(photo):
+    f = photo()
+    w = ExifToolWorker()
+    got = []
+    w.read_finished.connect(got.append)
+    w.read_exif([f, f + ".missing"])
+    assert f in got[0]
+
+
+def test_film(photo):
+    f = photo()
+    w = ExifToolWorker()
+    w.write_exif(f, {"UserComment": "Caption", "ImageDescription": "Title"})
+    assert w.read_exif_sync(f)["UserComment"] == "Caption"
+    m = model(f)
+    changes = m._apply_metadata_internal(m.photos[0], {"Film": "Gold"})
+    batch((f, changes))
+    result = w.read_exif_sync(f)
+    assert (
+        result.get("UserComment"),
+        result.get("ImageDescription"),
+        Path(f + "_original").exists(),
+    ) == ("Film: Gold", "Gold", False)
+
+
+def test_multiline(photo):
+    f = photo()
+    batch((f, {"UserComment": "First\nSecond"}))
+    assert ExifToolWorker().read_exif_sync(f).get("UserComment") == "First\nSecond"
+
+
+def test_warning(photo):
+    f = photo()
+    r = batch((f, {"Model": "OK", "ISO": "invalid"}))
+    assert tag(f, 272) == "OK"
+    assert r["failed"] or ExifToolWorker().read_exif_sync(f).get("ISO")
+
+
+@pytest.mark.parametrize(
+    "name", ["中文 测试.jpg", "📷.jpg", "a.tif", "a.png", "x" * 210 + ".jpg"]
+)
+def test_roundtrip(photo, name):
+    f = photo(name)
+    with Image.open(f) as im:
+        pixels = im.tobytes()
+    stamp = os.stat(f).st_mtime
+    for _ in range(2):
+        assert batch((f, {"Model": "OK"}))["success"] == 1
+    with Image.open(f) as im:
+        assert im.tobytes() == pixels
+    assert abs(os.stat(f).st_mtime - stamp) < 1
+    assert ExifToolWorker().read_exif_sync(f)["Model"] == "OK"
+
+
+def test_backup(photo, monkeypatch):
+    f = photo()
+    orig = Path(f).read_bytes()
+    monkeypatch.setitem(get_config().config, "overwrite_original", False)
+    for name in ["one", "two"]:
+        batch((f, {"Model": name}))
+        assert Path(f + "_original").read_bytes() == orig
+        assert tag(f, 272) == name
+
+
+def test_duplicate():
+    m = model("x", "x")
+    m.set_exif_data("x", {"ISO": 400})
+    assert all(p.status == "loaded" for p in m.photos)
+
+
+def test_pending():
+    m = model("x")
+    m.setData(m.index(0, 1), "Camera")
+
+
+def test_invalid():
+    m = model("x")
+    m.set_exif_data("x", {})
+    sent = []
+    m.dataChangedForWrite.connect(lambda *x: sent.append(x))
+    m.setData(m.index(0, 6), "1/0")
+    assert not sent, sent
+
+
+def test_stale():
+    m = model("x")
+    m.set_exif_data("x", {"ISO": 400})
+    m.set_exif_data("x", {})
+    assert not m.photos[0].iso
+
+
+def test_date():
+    with pytest.raises(ValueError):
+        V.validate_datetime("2026-02-31 12:00:00")
+
+
+def test_reset():
+    get_config().reset_to_defaults()
+
+
+def test_wrong_config(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("config.json").write_text("[]")
+    Config()
+
+
+def test_migration(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("APPDATA", str(tmp_path / "app"))
+    c = Config()
+    c.set("portable_mode", True, False)
+    c.set("portable_mode", False, False)
+    assert Config().config_file == c.config_file
+
+
+def test_signed():
+    assert gps.parse_gps_to_exif("-31.2,-120.5")[1::2] == ("S", "W")
+
+
+def test_bounds():
+    assert gps.parse_gps_to_exif("91,181") is None
+
+
+@given(st.integers(1, 180))
+def test_zero(lon):
+    assert gps.format_gps_pair(0, "N", lon, "E")
+
+
+def test_json(tmp_path):
+    f = tmp_path / "data.json"
+    f.write_text(json.dumps([{"ExposureTime": 0.8, "FocalLength": 27.5}]))
+    e = MetadataParser().parse_file(str(f))[0]
+    assert (e.shutter_speed, e.focal_length) == ("0.8", "27.5mm")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "a,b\n1,2,3",
+        "a,b\n1",
+        "a,b\n1,2",
+        "a\tb\n1\t2",
+        "a;b\n1;2",
+        "\ufeffa,b\n1,2",
+    ],
+)
+def test_rows(text, tmp_path):
+    f = tmp_path / "data.csv"
+    f.write_text(text, encoding="utf8")
+    h, rows = CSVParser(str(f)).parse()
+    if text:
+        assert h == ["a", "b"]
+        CSVConverter.convert_rows(rows, {"fields": {"b": "ISO"}}, model("x").photos)
+
+
+def test_count():
+    r = CSVConverter.convert_rows(
+        [{"a": "1"}, {"a": "2"}], {"fields": {"a": "ISO"}}, model("x").photos
+    )
+    assert len(r) == 2
+
+
+@pytest.mark.parametrize("header", ["ExposureTime", "LensModel", "FNumber"])
+def test_header(header):
+    assert Editor._smart_match_header(None, header) == header
+
+
+def test_cancel(photo, qtbot, monkeypatch):
+    m = model(photo(), photo("b.jpg"))
+    dialog = Editor(m.photos, [MetadataEntry(iso="100"), MetadataEntry(iso="200")])
+    qtbot.addWidget(dialog)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+    dialog.remove_photo(0)
+    dialog.reject()
+    QThreadPool.globalInstance().waitForDone()
+    assert m.rowCount() == 2
+
+
+def test_summary(qtbot, monkeypatch):
+    w = MainWindow()
+    qtbot.addWidget(w)
+    w.model.add_photos(["x", "y"])
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
+    monkeypatch.setattr(w, "queue_exif_read", lambda *a, **kw: None)
+    w._on_batch_write_complete({"batch_write": True, "success": 0, "failed": 1})
+    assert not w.model.get_modified_files()
+
+
+def test_timeout(qtbot, monkeypatch):
+    w = MainWindow()
+    qtbot.addWidget(w)
+
+    def timeout(*a, **kw):
+        raise subprocess.TimeoutExpired("exiftool", 30)
+
+    monkeypatch.setattr(subprocess, "run", timeout)
+    try:
+        with qtbot.waitSignal(w.worker.finished, timeout=3000):
+            w.queue_exif_read(["x"], True)
+        qtbot.wait(40)
+        assert not w._is_refreshing and w.progress_dialog is None
+    finally:
+        w._stop_worker()
+
+
+def submit(qtbot, monkeypatch, paths, rows):
+    dialog = Editor(model(*paths).photos, [], list(rows[0]), rows)
+    qtbot.addWidget(dialog)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+    out = []
+    dialog.requests_write.connect(out.extend)
+    dialog.on_write_metadata()
+    QThreadPool.globalInstance().waitForDone()
+    w = ExifToolWorker()
+    w.batch_write_exif(out)
+    return out
+
+
+def test_csv_disk(photo, qtbot, monkeypatch):
+    f = photo()
+    out = submit(qtbot, monkeypatch, [f], [{"Model": "Body", "LensModel": "Optic"}])
+    assert tag(f, 272) == "Body", out
+
+
+def test_csv_gps(photo, qtbot, monkeypatch):
+    f = photo()
+    out = submit(
+        qtbot, monkeypatch, [f], [{"Latitude": "-31.2", "Longitude": "-120.5"}]
+    )
+    e = ExifToolWorker().read_exif_sync(f)
+    assert (e.get("GPSLatitudeRef"), e.get("GPSLongitudeRef")) == ("South", "West"), out
+
+
+def test_runtime_config(photo, monkeypatch):
+    from src.core.config import init_config
+
+    c = init_config()
+    before = get_config().get("overwrite_original")
+    monkeypatch.setitem(c.config, "overwrite_original", False)
+    f = photo()
+    batch((f, {"Model": "OK"}))
+    assert Path(f + "_original").exists(), (before, c is get_config())
+
+
+def test_missing_tool(photo):
+    w = ExifToolWorker(photo() + ".exe")
+    done = []
+    w.finished.connect(lambda: done.append(True))
+    w.read_exif(["x"])
+    assert done
+
+
+def test_corrupted(tmp_path):
+    f = tmp_path / "bad.jpg"
+    f.write_bytes(b"broken")
+    result = batch((str(f), {"Model": "OK"}))
+    assert result["failed"] == 1 and f.read_bytes() == b"broken"
+
+
+def test_locked(photo):
+    import ctypes
+    from ctypes import wintypes as wt
+
+    f = photo()
+    lib = ctypes.WinDLL("kernel32", use_last_error=True)
+    lib.CreateFileW.restype = wt.HANDLE
+    lib.CloseHandle.argtypes = [wt.HANDLE]
+    h = lib.CreateFileW(f, 0x80000000, 0, None, 3, 0, None)
+    assert h != wt.HANDLE(-1).value
+    try:
+        r = batch((f, {"Model": "OK"}))
+    finally:
+        lib.CloseHandle(h)
+    assert r["failed"] == 1 and tag(f, 272) is None
+
+
+def test_readonly(photo):
+    import stat
+
+    f = photo()
+    os.chmod(f, stat.S_IREAD)
+    try:
+        r = batch((f, {"Model": "OK"}))
+    finally:
+        os.chmod(f, stat.S_IWRITE)
+    assert r["failed"] == 1 and tag(f, 272) is None
+
+
+@pytest.mark.parametrize("code", [28, 12])
+def test_resources(photo, monkeypatch, code):
+    f = photo()
+    orig = Path(f).read_bytes()
+
+    def fail(*a, **kw):
+        raise OSError(code, os.strerror(code))
+
+    monkeypatch.setattr(tempfile, "mkstemp", fail)
+    assert batch((f, {"Model": "OK"}))["failed"] == 1 and Path(f).read_bytes() == orig
+
+
+def test_overlap(qtbot, photo, monkeypatch):
+    w = MainWindow()
+    qtbot.addWidget(w)
+    messages = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: messages.append(a[-1]))
+    monkeypatch.setattr(w, "queue_exif_read", lambda *a, **kw: None)
+    try:
+        for f in [photo(), photo("b.jpg")]:
+            w.execute_metadata_write_tasks(
+                [{"file_path": f, "exif_data": {"Model": "OK"}}]
+            )
+        qtbot.waitUntil(lambda: tag(f, 272) == "OK", timeout=10000)
+        qtbot.waitUntil(lambda: len(messages) == 2, timeout=5000)
+        assert len(messages) == 2, messages
+    finally:
+        w.worker_thread.quit()
+        w.worker_thread.wait()
+
+
+def test_shutdown(qtbot, monkeypatch):
+    import threading
+
+    busy = threading.Event()
+
+    def delayed(*a, **kw):
+        busy.set()
+        time.sleep(2.3)
+        return subprocess.CompletedProcess([], 0, b"[]", b"")
+
+    w = MainWindow()
+    qtbot.addWidget(w)
+    monkeypatch.setattr(subprocess, "run", delayed)
+    w.queue_exif_read(["file"])
+    assert busy.wait(3)
+    w._stop_worker()
+    running = w.worker_thread.isRunning()
+    w.worker_thread.wait()
+    assert not running
+
+
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+def test_offset(photo, qtbot, monkeypatch, offset):
+    ps = [photo(), photo("b.jpg")]
+    dialog = Editor(
+        model(*ps).photos, [MetadataEntry(iso="100"), MetadataEntry(iso="200")]
+    )
+    qtbot.addWidget(dialog)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+    out = []
+    dialog.requests_write.connect(out.extend)
+    dialog.offset_spin.setValue(offset)
+    dialog.on_write_metadata()
+    QThreadPool.globalInstance().waitForDone()
+    assert [(t["file_path"], t["exif_data"]["ISO"]) for t in out] == [
+        (f, str(100 * (i + offset + 1)))
+        for i, f in enumerate(ps)
+        if 0 <= i + offset < 2
+    ]
+
+
+def test_history():
+    from src.core.command_history import CommandHistory, ModifyMetadataCommand
+
+    m = model("x")
+    h = CommandHistory()
+    h.execute(ModifyMetadataCommand("x", {"ISO": 100}, {"ISO": 200}, m))
+    assert h.undo() and m.photos[0].iso == "100"
+    assert h.redo() and m.photos[0].iso == "200"
+
+
+def test_gbk(tmp_path):
+    f = tmp_path / "test.txt"
+    f.write_text("型号,ISO\n胶片,400", encoding="gbk")
+    assert CSVParser(str(f)).parse()[1][0]["ISO"] == "400"
+
+
+def test_dialog_backup(photo, qtbot):
+    from src.core.config import init_config
+    from src.ui.settings_dialog import SettingsDialog
+
+    c = init_config()
+    settings = SettingsDialog()
+    qtbot.addWidget(settings)
+    settings.overwrite_original_check.setChecked(False)
+    settings.save_settings()
+    assert not c.get("overwrite_original")
+    f = photo()
+    batch((f, {"Model": "body"}))
+    assert tag(f, 272) == "body"
+    assert Path(f + "_original").exists()
+
+
+def test_emoji_batch(photo):
+    f = photo("📷.jpg")
+    r = batch((f, {"Model": "OK"}))
+    assert tag(f, 272) == "OK", r
+    got = []
+    w = ExifToolWorker()
+    w.read_finished.connect(got.append)
+    w.read_exif([f])
+    assert got[0][f]["Model"] == "OK"
+
+
+def test_date_display():
+    m = model("x")
+    m.set_exif_data("x", {"DateTimeOriginal": "2020:01:01 00:00:00"})
+    i = m.index(0, 12)
+    m.setData(i, "2026-01-01 00:00:00")
+    assert m.data(i).startswith("2026")
+
+
+def test_config_corruption(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    f = Path("config.json")
+    f.write_text('{"overwrite_original":false,')
+    c = Config()
+    assert not c.get("overwrite_original", True)
+
+
+def test_tz():
+    e = MetadataParser()._parse_entry({"timestamp": "2026-12-01T12:00:00Z"})
+    assert e.timestamp is not None
+
+
+def test_reverse(qtbot, photo):
+    f = photo()
+    m = model(f, photo("b.jpg"))
+    d = Editor(m.photos, [MetadataEntry(iso="100"), MetadataEntry(iso="200")])
+    qtbot.addWidget(d)
+    d.reverse_photo_order()
+    d.reject()
+    QThreadPool.globalInstance().waitForDone()
+    assert m.photos[0].file_path == f
+
+
+def test_delayed_preview(qtbot, photo):
+    m = model(photo(), photo("b.jpg"))
+    d = Editor(m.photos, [MetadataEntry(iso="100"), MetadataEntry(iso="200")])
+    qtbot.addWidget(d)
+    d.load_photo(1)
+    QThreadPool.globalInstance().waitForDone()
+    qtbot.wait(80)
+    assert not d.preview_label.pixmap().isNull()
+    d._on_thumbnail_error_handler(m.photos[0].file_path, "old")
+    assert not d.preview_label.pixmap().isNull()
+
+
+def test_sequence():
+    m = model("02.jpg", "01.jpg")
+    assert [p.file_name for p in m.photos] == ["01.jpg", "02.jpg"]
+
+
+def test_all_fields(photo):
+    """多字段联合写入 / Round-trip a realistic edit plan."""
+    f = photo("中文 测试.jpg")
+    entry = MetadataEntry(
+        iso="400", aperture="f/2.8", shutter_speed="1/125", focal_length="27.5mm",
+        focal_length_35mm="50", shot_date="2026-01-01", camera_model="M & F",
+        lens_model="Lens", location="-31.2,-120.5", notes="first\nSecond", film_stock="Gold")
+    fields = Editor._build_exif_dict(None, entry)
+    result = batch((f, fields))
+    assert result["success"] == 1, result
+    assert tag(f, 272) == "M & F"
+    assert tag(f, 270) == "Gold"
+
+
+def test_duplicate_target(qtbot, photo):
+    """重复映射必须明示 / Duplicate mappings cannot be committed."""
+    f = photo()
+    headers = ["Model", "Camera"]
+    d = Editor(model(f).photos, [], headers, [{"Model":"A","Camera":"B"}])
+    qtbot.addWidget(d)
+    assert d.mapping_error
+    d.mappings["Camera"]["field"].setCurrentIndex(0)
+    assert not d.mapping_error
+    QThreadPool.globalInstance().waitForDone()
+
+
+def test_reorder_now(qtbot, photo):
+    """立即同步 / Drag order is available synchronously."""
+    paths = [photo(), photo("b.jpg")]
+    d = Editor(model(*paths).photos, [MetadataEntry(iso="100"),MetadataEntry(iso="200")])
+    qtbot.addWidget(d)
+    from PySide6.QtCore import QModelIndex
+    assert d.photo_list.model().moveRow(QModelIndex(), 0, QModelIndex(), 2)
+    assert [item.file_path for item in d.photos] == paths[::-1]
+    QThreadPool.globalInstance().waitForDone()
+
+
+def test_json_url(tmp_path):
+    f = tmp_path / "input.json"
+    f.write_text('[{"notes":"https://example.com/abc",}, // comment\n]', encoding="utf8")
+    assert MetadataParser().parse_file(str(f))[0].notes == "https://example.com/abc"
+
+
+def test_path_index(tmp_path):
+    a = str(tmp_path / "a" / "same.jpg")
+    b = str(tmp_path / "b" / "same.jpg")
+    m = model(a, b, a)
+    assert m.rowCount() == 2
+    m.removeRow(0)
+    m.set_exif_data(b, {"ISO": 200})
+    assert m.photos[0].iso == "200"
+
+
+def test_single_backup(photo, monkeypatch):
+    monkeypatch.setitem(get_config().config, "overwrite_original", False)
+    f = photo()
+    before = Path(f).read_bytes()
+    w = ExifToolWorker()
+    results = []
+    w.write_finished.connect(results.append)
+    w.write_exif(f, {"Model":"Verified"})
+    assert results[0]["status"] == "success"
+    assert tag(f, 272) == "Verified"
+    assert Path(f + "_original").read_bytes() == before
+
+
+def test_real_quick_write(qtbot, photo, monkeypatch):
+    """只改选中项 / Update only verified selected rows."""
+    w = MainWindow()
+    qtbot.addWidget(w)
+    paths = [photo(), photo("b.jpg")]
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
+    try:
+        w.on_files_dropped(paths)
+        qtbot.waitUntil(lambda: not w._is_refreshing, timeout=10000)
+        w.table_view.selectRow(1)
+        w.quick_camera_model.setEditText("Studio")
+        w.on_quick_apply_selected()
+        qtbot.waitUntil(lambda: not w._jobs and not w._is_refreshing, timeout=15000)
+        assert w.model.get_modified_files() == [paths[1]]
+        assert tag(paths[0], 272) is None
+        assert tag(paths[1], 272) == "Studio"
+    finally:
+        w._stop_worker()
+        QThreadPool.globalInstance().waitForDone()

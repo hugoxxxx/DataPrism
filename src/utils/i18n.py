@@ -6,7 +6,6 @@ DataPrism 的国际化管理器
 """
 
 import locale
-from typing import Dict
 
 
 class TranslationManager:
@@ -18,7 +17,7 @@ class TranslationManager:
     def __init__(self):
         """Initialize with system locale / 使用系统语言环境初始化"""
         self.current_lang = self._detect_system_language()
-        self.translations: Dict[str, Dict[str, str]] = {
+        self.translations: dict[str, dict[str, str]] = {
             # UI Elements / UI 元素
             "Imported Photos": {"zh": "已导入照片", "en": "Imported Photos"},
             "Browse files…": {"zh": "添加照片...", "en": "Add Photos..."},
@@ -179,9 +178,9 @@ class TranslationManager:
             "Matched {count} records based on filename numbers": {"zh": "已根据文件名序号自动对齐 {count} 条记录", "en": "Matched {count} records based on filename numbers"},
             "No frame numbers found in metadata. Try mapping 'Frame Number' first.": {"zh": "元数据中未发现帧编号。请先在映射面板中勾选 Frame Number 字段。", "en": "No frame numbers found in metadata. Try mapping 'Frame Number' first."},
             "Loading preview...": {"zh": "正在载入预览...", "en": "Loading preview..."},
-            "DataPrism v1.0.0\nA professional EXIF metadata editor.": {
-                "zh": "DataPrism v1.0.0\n基于 ExifTool 的元数据编辑器。\n\nGitHub: https://github.com/hugoxxxx/DataPrism\nEmail: xjames007@gmail.com", 
-                "en": "DataPrism v1.0.0\nA metadata editor based on ExifTool.\n\nGitHub: https://github.com/hugoxxxx/DataPrism\nEmail: xjames007@gmail.com"
+            "DataPrism v{version}\nA professional EXIF metadata editor.": {
+                "zh": "DataPrism v{version}\n基于 ExifTool 的元数据编辑器。\n\nGitHub: https://github.com/hugoxxxx/DataPrism\nEmail: xjames007@gmail.com",
+                "en": "DataPrism v{version}\nA metadata editor based on ExifTool.\n\nGitHub: https://github.com/hugoxxxx/DataPrism\nEmail: xjames007@gmail.com"
             },
 
             # Detailed Descriptions / 详细说明
@@ -213,11 +212,11 @@ class TranslationManager:
             'zh' for Chinese, 'en' for English / 中文返回 'zh'，英文返回 'en'
         """
         try:
-            system_locale = locale.getdefaultlocale()[0]
+            system_locale = locale.getlocale()[0]
             if system_locale and system_locale.startswith('zh'):
                 return 'zh'
-        except:
-            pass
+        except (ValueError, locale.Error):
+            return "en"
         return 'en'
     
     def tr(self, text: str, **kwargs) -> str:

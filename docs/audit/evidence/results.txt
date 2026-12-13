@@ -1,0 +1,75 @@
+src\__init__.py                        1      0   100%
+src\core\__init__.py                   0      0   100%
+src\core\app_context.py               26     26     0%
+src\core\command_history.py           55     10    82%
+src\core\config.py                   204     52    75%
+src\core\csv_converter.py             76     24    68%
+src\core\csv_parser.py                33      1    97%
+src\core\exif_worker.py              204     42    79%
+src\core\integration_example.py       74     74     0%
+src\core\json_matcher.py              76     62    18%
+src\core\json_parser.py              113     88    22%
+src\core\metadata_parser.py          362    230    36%
+src\core\photo_model.py              459    276    40%
+src\core\thumbnail_worker.py          41     26    37%
+src\ui\__init__.py                     0      0   100%
+src\ui\borderless_delegate.py         47     33    30%
+src\ui\borderless_style.py            12      6    50%
+src\ui\borderless_table_view.py       44     26    41%
+src\ui\debug_delegate.py              47     47     0%
+src\ui\main_window.py                892    384    57%
+src\ui\match_dialog.py               150    150     0%
+src\ui\metadata_editor_dialog.py     618     96    84%
+src\ui\settings_dialog.py            178      3    98%
+src\ui\style_manager.py              139     10    93%
+src\utils\__init__.py                  0      0   100%
+src\utils\argfile_util.py             54     11    80%
+src\utils\gps_utils.py                67     27    60%
+src\utils\i18n.py                     37      9    76%
+src\utils\logger.py                   43      1    98%
+src\utils\resource_mgr.py             14      1    93%
+src\utils\validators.py              105     60    43%
+TOTAL                                                     4171   1775    57%
+FAILED audit_cases.py::test_mixed
+FAILED audit_cases.py::test_partial_read
+FAILED audit_cases.py::test_film
+FAILED audit_cases.py::test_multiline
+FAILED audit_cases.py::test_warning
+FAILED audit_cases.py::test_roundtrip[\U0001f4f7.jpg]
+FAILED audit_cases.py::test_duplicate
+FAILED audit_cases.py::test_pending
+FAILED audit_cases.py::test_invalid
+FAILED audit_cases.py::test_stale
+FAILED audit_cases.py::test_date
+FAILED audit_cases.py::test_reset
+FAILED audit_cases.py::test_wrong_config
+FAILED audit_cases.py::test_migration
+FAILED audit_cases.py::test_signed
+FAILED audit_cases.py::test_bounds
+FAILED audit_cases.py::test_zero
+FAILED audit_cases.py::test_json
+FAILED audit_cases.py::test_rows[]
+FAILED audit_cases.py::test_rows[a,b\n1,2,3]
+FAILED audit_cases.py::test_rows[a,b\n1]
+FAILED audit_cases.py::test_rows[\ufeffa,b\n1,2]
+FAILED audit_cases.py::test_count
+FAILED audit_cases.py::test_header[ExposureTime]
+FAILED audit_cases.py::test_header[LensModel]
+FAILED audit_cases.py::test_header[FNumber]
+FAILED audit_cases.py::test_cancel
+FAILED audit_cases.py::test_summary
+FAILED audit_cases.py::test_timeout
+FAILED audit_cases.py::test_csv_disk
+FAILED audit_cases.py::test_csv_gps
+FAILED audit_cases.py::test_runtime_config
+FAILED audit_cases.py::test_overlap
+FAILED audit_cases.py::test_shutdown
+FAILED audit_cases.py::test_gbk
+FAILED audit_cases.py::test_dialog_backup
+FAILED audit_cases.py::test_date_display
+FAILED audit_cases.py::test_config_corruption
+FAILED audit_cases.py::test_tz
+FAILED audit_cases.py::test_reverse
+FAILED audit_cases.py::test_delayed_preview
+FAILED audit_cases.py::test_sequence
+42 failed, 19 passed, 1 warning in 22.36s

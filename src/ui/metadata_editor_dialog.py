@@ -5,33 +5,39 @@ Metadata editor dialog for previewing and modifying imported metadata
 用于预览和修改导入元数据的编辑对话框
 """
 
-from typing import List, Dict, Optional
-from datetime import datetime, timedelta
-import re
 import os
+import re
 
+from PySide6.QtCore import QSize, Qt, QThreadPool, Signal
+from PySide6.QtGui import QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
-    QFormLayout, QLineEdit, QLabel, QPushButton, QSlider, QSpinBox, QComboBox,
-    QTableWidget, QTableWidgetItem, QMessageBox, QProgressDialog, QHeaderView,
-    QApplication, QFrame, QWidget, QScrollArea, QSizePolicy, QToolButton
+    QComboBox,
+    QDialog,
+    QFormLayout,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
 )
-from PySide6.QtCore import Qt, QThread, Signal, QTimer, QSize, QThreadPool
-from PySide6.QtGui import QFont, QPixmap, QColor, QImageReader, QIcon
-from src.core.thumbnail_worker import ThumbnailWorker
 
-import logging
-
-from src.core.photo_model import PhotoItem
-from src.core.metadata_parser import MetadataEntry
-from src.core.exif_worker import ExifToolWorker
 from src.core.csv_converter import CSVConverter
-import src.utils.gps_utils as gps_utils
+from src.core.metadata_parser import MetadataEntry
+from src.core.photo_model import PhotoItem
+from src.core.thumbnail_worker import ThumbnailWorker
+from src.ui.style_manager import StyleManager
+from src.utils import gps_utils
 from src.utils.i18n import tr
 from src.utils.logger import get_logger
-from src.utils.validators import MetadataValidator
-from src.ui.style_manager import StyleManager
 from src.utils.resource_mgr import get_resource_path
+from src.utils.validators import MetadataValidator
 
 logger = get_logger('DataPrism.MetadataEditor')
 
@@ -46,21 +52,21 @@ class MetadataEditorDialog(QDialog):
     
     def __init__(
         self,
-        photos: List[PhotoItem],
-        metadata_entries: List[MetadataEntry],
-        raw_headers: List[str] = None,
-        raw_rows: List[Dict] = None,
+        photos: list[PhotoItem],
+        metadata_entries: list[MetadataEntry],
+        raw_headers: list[str] | None = None,
+        raw_rows: list[dict] | None = None,
         parent=None
     ):
         super().__init__(parent)
-        self.photos = photos
-        self.metadata_entries = metadata_entries
+        self.photos = list(photos)
+        self.metadata_entries = list(metadata_entries)
         self.raw_headers = raw_headers
         self.raw_rows = raw_rows
+        self.mapping_error = ""
         self.mappings = {}  # {csv_column: {'field_combo': QComboBox, 'gps_combo': QComboBox}}
         self.current_index = 0
         self.offset = 0
-        self._completion_handled = False
         self.thumb_cache = {} # Local preview cache for performance / 预览缓存提升性能
         self.threadpool = QThreadPool.globalInstance()
         self._loading_thumbnails = {} # {file_path: bool} - tracked for safety
@@ -75,17 +81,6 @@ class MetadataEditorDialog(QDialog):
         self.setMinimumSize(1250, 800)
         
         self._current_metadata_idx = None
-        
-        # Ensure we only show what was imported
-        # 不再添加多余的缓冲，严格按导入的元数据量来
-        pass
-            
-        # Initialize UI widget references
-        self.photo_list = None
-        self.metadata_list = None
-        self.preview_label = None
-        self.file_info_label = None
-        self.warning_label = None
         
         self.setup_ui()
         self.check_count_match()
@@ -105,7 +100,7 @@ class MetadataEditorDialog(QDialog):
         tool_layout.setContentsMargins(20, 0, 20, 0)
         
         self.title_label = QLabel(tr("Metadata Studio"))
-        self.title_label.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 16, QFont.Bold))
+        self.title_label.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 16, QFont.Weight.Bold))
         self.title_label.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_PRIMARY};")
         tool_layout.addWidget(self.title_label)
         tool_layout.addStretch()
@@ -134,7 +129,7 @@ class MetadataEditorDialog(QDialog):
         map_vbox.setContentsMargins(0, 0, 0, 0)
         
         map_title = QLabel(tr("Correlate Data"))
-        map_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Bold))
+        map_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Weight.Bold))
         map_title.setStyleSheet(f"color: {StyleManager.COLOR_ACCENT}; text-transform: uppercase; margin-bottom: 5px;")
         map_vbox.addWidget(map_title)
         
@@ -150,13 +145,14 @@ class MetadataEditorDialog(QDialog):
         
         self.exif_fields = [
             (tr("Ignore"), "IGNORE"),
-            (tr("ID Source"), "ID_SOURCE"),
             (tr("DateTimeOriginal"), "DateTimeOriginal"),
             (tr("GPSLatitude"), "GPSLatitude"),
             (tr("GPSLongitude"), "GPSLongitude"),
             (tr("Make"), "Make"),
             (tr("Model"), "Model"),
             (tr("LensModel"), "LensModel"),
+            (tr("LensMake"), "LensMake"),
+            (tr("FocalLengthIn35mmFormat"), "FocalLengthIn35mmFormat"),
             (tr("FNumber"), "FNumber"),
             (tr("ExposureTime"), "ExposureTime"),
             (tr("ISO"), "ISO"),
@@ -225,7 +221,7 @@ class MetadataEditorDialog(QDialog):
         photo_h_layout = QHBoxLayout(photo_header)
         photo_h_layout.setContentsMargins(0, 0, 0, 0)
         photo_title = QLabel(tr("Photos"), photo_header)
-        photo_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Bold))
+        photo_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Weight.Bold))
         
         # Add Reverse Order Button / 倒序排列按钮 (更明显的样式)
         self.reverse_btn = QPushButton(f" {tr('Reverse')} ")
@@ -268,7 +264,7 @@ class MetadataEditorDialog(QDialog):
         record_vbox = QVBoxLayout(record_box)
         record_vbox.setContentsMargins(0, 0, 0, 0)
         record_title = QLabel(tr("Records"), record_box)
-        record_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Bold))
+        record_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Weight.Bold))
         record_title.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_SECONDARY};")
         
         self.metadata_list = QListWidget(record_box)
@@ -298,7 +294,7 @@ class MetadataEditorDialog(QDialog):
         mid_vbox.setContentsMargins(0, 0, 0, 0)
         
         mid_title = QLabel(tr("Metadata Editor"), mid_widget)
-        mid_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 16, QFont.Bold))
+        mid_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 16, QFont.Weight.Bold))
         mid_title.setStyleSheet(f"color: {StyleManager.COLOR_TEXT_PRIMARY};")
         mid_vbox.addWidget(mid_title)
         
@@ -320,7 +316,7 @@ class MetadataEditorDialog(QDialog):
             sect_layout.setContentsMargins(0, 10, 0, 10)
             
             lbl = QLabel(title, sect)
-            lbl.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 9, QFont.Bold))
+            lbl.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 9, QFont.Weight.Bold))
             # 提高分类标题亮度
             lbl.setStyleSheet(f"color: {StyleManager.COLOR_ACCENT}; text-transform: uppercase; letter-spacing: 1px;")
             sect_layout.addWidget(lbl)
@@ -423,7 +419,7 @@ class MetadataEditorDialog(QDialog):
         right_vbox.setContentsMargins(10, 30, 10, 0)
         
         p_title = QLabel(tr("Preview"), right_widget)
-        p_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Bold))
+        p_title.setFont(QFont(StyleManager.FONT_FAMILY_MAIN, 11, QFont.Weight.Bold))
         right_vbox.addWidget(p_title)
         
         self.preview_label = QLabel(right_widget)
@@ -464,6 +460,20 @@ class MetadataEditorDialog(QDialog):
 
     def _smart_match_header(self, header: str) -> str:
         h = header.lower().strip()
+        exact = {key.lower(): key for key in (
+            "Make", "Model", "LensModel", "LensMake", "ExposureTime", "FNumber",
+            "FocalLength", "FocalLengthIn35mmFormat", "Notes", "ISO", "DateTimeOriginal",
+            "GPSLatitude", "GPSLongitude")}
+        compact = re.sub(r"[ _-]", "", h)
+        if compact in exact:
+            return exact[compact]
+        if "lens" in h:
+            return "LensMake" if "make" in h else "LensModel"
+        if "camera" in h and "make" in h:
+            return "Make"
+        if compact in ("comment", "usercomment"):
+            return "Notes"
+        if "exposure" in h and "time" in h: return "ExposureTime"
         if any(k in h for k in ['date', 'time']): return "DateTimeOriginal"
         if 'lat' in h: return "GPSLatitude"
         if any(k in h for k in ['lon', 'lng']): return "GPSLongitude"
@@ -488,25 +498,33 @@ class MetadataEditorDialog(QDialog):
             'id_column': None
         }
         
+        self.mapping_error = ""
         for col, config in self.mappings.items():
             field_key = config['field'].currentData()
-            if field_key == "ID_SOURCE":
-                mappings_dict['id_column'] = col
-            elif field_key != "IGNORE":
+            combo = config["gps"]
+            directions = {"GPSLatitude": ["N", "S"], "GPSLongitude": ["E", "W"]}.get(field_key, [])
+            if combo.itemText(0) != (directions[0] if directions else ""):
+                combo.blockSignals(True)
+                combo.clear()
+                combo.addItems(directions)
+                combo.blockSignals(False)
+            combo.setVisible(bool(directions))
+            if field_key in mappings_dict["fields"].values():
+                self.mapping_error = f"重复目标列 / Duplicate target: {field_key}"
+            if field_key != "IGNORE":
                 mappings_dict['fields'][col] = field_key
                 # Add GPS Ref if applicable
                 if field_key in ["GPSLatitude", "GPSLongitude"]:
                     mappings_dict['gps_refs'][col] = config['gps'].currentText()
         
-        # Use existing converter logic for robustness
-        self.metadata_entries = CSVConverter.convert_rows(
-            self.raw_rows, 
-            mappings_dict, 
-            self.photos
-        )
-        
+        try:
+            self.metadata_entries = CSVConverter.convert_rows(self.raw_rows, mappings_dict, self.photos)
+        except ValueError as exc:
+            self.mapping_error = f"坐标错误 / Invalid coordinates: {exc}"
+            self.metadata_entries = []
         self._refresh_metadata_list()
-        self.load_photo(self.current_index)
+        self.load_photo(max(self.current_index, 0))
+        self.check_count_match()
 
     def _refresh_metadata_list(self):
         if not self.metadata_list: return
@@ -576,15 +594,7 @@ class MetadataEditorDialog(QDialog):
         ap_val = (entry.aperture or "").replace('f/', '').replace('F/', '')
         self.edit_aperture.setText(ap_val)
         
-        sh_val = entry.shutter_speed or ""
-        if sh_val and "/" not in sh_val:
-            try:
-                clean_sh = sh_val.replace('S', '').replace('s', '').strip()
-                f_sh = float(clean_sh)
-                if f_sh >= 1.0:
-                    sh_val = f"{f_sh:.1f}S"
-            except: pass
-        self.edit_shutter.setText(sh_val)
+        self.edit_shutter.setText(entry.shutter_speed or "")
         self.edit_iso.setText(entry.iso or "")
         self.edit_film_stock.setText(entry.film_stock or "")
         self.edit_focal_length.setText(entry.focal_length or "")
@@ -603,8 +613,8 @@ class MetadataEditorDialog(QDialog):
                 if p.file_path in self.thumb_cache:
                     cached_pix = self.thumb_cache[p.file_path]
                     # Ensure aspect ratio is preserved and sharp for high DPI
-                    scaled_pix = cached_pix.scaled(self.preview_label.width() * dpr, 
-                                                 self.preview_label.height() * dpr, 
+                    scaled_pix = cached_pix.scaled(round(self.preview_label.width() * dpr),
+                                                 round(self.preview_label.height() * dpr),
                                                  Qt.AspectRatioMode.KeepAspectRatio, 
                                                  Qt.TransformationMode.SmoothTransformation)
                     scaled_pix.setDevicePixelRatio(dpr)
@@ -614,6 +624,8 @@ class MetadataEditorDialog(QDialog):
 
                 # Async load to keep UI responsive / 异步加载保持 UI 响应
                 if p.file_path in self._loading_thumbnails:
+                    self.file_info_label.setText(p.file_name)
+                    self.preview_label.setText(tr("Loading preview..."))
                     return
                 
                 self.preview_label.setText(tr("Loading preview..."))
@@ -642,9 +654,12 @@ class MetadataEditorDialog(QDialog):
         
         # Check if the photo is still selected
         if 0 <= self.current_index < len(self.photos) and self.photos[self.current_index].file_path == path:
+            from src.core.config import get_config
             self.thumb_cache[path] = pix
-            scaled_pix = pix.scaled(self.preview_label.width() * dpr, 
-                                 self.preview_label.height() * dpr, 
+            while len(self.thumb_cache) > get_config().get("max_cache_size", 100):
+                self.thumb_cache.pop(next(iter(self.thumb_cache)))
+            scaled_pix = pix.scaled(round(self.preview_label.width() * dpr),
+                                 round(self.preview_label.height() * dpr),
                                  Qt.AspectRatioMode.KeepAspectRatio, 
                                  Qt.TransformationMode.SmoothTransformation)
             scaled_pix.setDevicePixelRatio(dpr)
@@ -653,11 +668,13 @@ class MetadataEditorDialog(QDialog):
     def _on_thumbnail_error_handler(self, path, err):
         """Handle thumbnail error in main thread"""
         self._loading_thumbnails.pop(path, None)
-        self.preview_label.setText(tr("Preview Failed"))
+        if 0 <= self.current_index < len(self.photos) and self.photos[self.current_index].file_path == path:
+            self.preview_label.setText(tr("Preview Failed"))
 
     def on_offset_changed(self):
         self._save_current_metadata()
         self.offset = self.offset_spin.value()
+        self.check_count_match()
         self.load_photo(self.current_index)
 
     def _save_current_metadata(self):
@@ -672,54 +689,56 @@ class MetadataEditorDialog(QDialog):
         e.iso = self.edit_iso.text().strip() or None
         e.film_stock = self.edit_film_stock.text().strip() or None
         
-        # Validate and format Focal Lengths / 验证并格式化焦距
-        focal_val = self.edit_focal_length.text().strip()
-        if focal_val:
-            try: e.focal_length = MetadataValidator.validate_focal_length(focal_val)
-            except: e.focal_length = focal_val
-        else: e.focal_length = None
-            
-        f35_val = self.edit_focal_35mm.text().strip()
-        if f35_val:
-            try: e.focal_length_35mm = MetadataValidator.validate_focal_length(f35_val)
-            except: e.focal_length_35mm = f35_val
-        else: e.focal_length_35mm = None
-            
+        # 校验在创建写入任务时执行 / Validate when preparing the write.
+        e.focal_length = self.edit_focal_length.text().strip() or None
+        e.focal_length_35mm = self.edit_focal_35mm.text().strip() or None
         e.shot_date = self.edit_shot_date.text().strip() or None
         e.location = self.edit_location.text().strip() or None
         e.notes = self.edit_notes.text().strip() or None
 
     def check_count_match(self):
         p_c = len(self.photos)
-        m_c = len([e for e in self.metadata_entries if any(vars(e).values())])
-        if p_c <= m_c:
-            self.warning_label.setText(tr("Matched: {matched}/{total}").format(matched=m_c, total=p_c))
-            self.warning_label.setStyleSheet("color: #4CAF50;")
-        else:
-            self.warning_label.setText(tr("Warning: {meta} records but {photo} photos").format(meta=m_c, photo=p_c))
-            self.warning_label.setStyleSheet("color: #F44336;")
+        matched = 0
+        for idx in range(self.offset, p_c + self.offset):
+            if 0 <= idx < len(self.metadata_entries):
+                try:
+                    matched += bool(self._build_exif_dict(self.metadata_entries[idx]))
+                except ValueError:
+                    continue
+        count = len(self.metadata_entries)
+        self.warning_label.setText(self.mapping_error or
+            f"{tr('Matched')} {matched}/{p_c} · {tr('Records')} {count}")
+        ok = not self.mapping_error and matched == p_c == count
+        self.warning_label.setStyleSheet("color: #4CAF50;" if ok else "color: #F44336;")
 
     def on_write_metadata(self):
         self._save_current_metadata()
-        reply = QMessageBox.question(self, tr("Write Metadata"), tr("This will modify EXIF data in all {count} photos. Continue?").format(count=len(self.photos)))
-        if reply != QMessageBox.Yes: return
-        
+        self.check_count_match()
+        if self.mapping_error:
+            QMessageBox.warning(self, tr("Write Metadata"), self.mapping_error)
+            return
         tasks = []
-        for i, photo in enumerate(self.photos):
-            m_idx = i + self.offset
-            if 0 <= m_idx < len(self.metadata_entries):
-                entry = self.metadata_entries[m_idx]
-                exif = self._build_exif_dict(entry)
-                if exif:
-                    tasks.append({'file_path': photo.file_path, 'exif_data': exif})
-                    
-        if not tasks: return
-        
-        # Emit request signal to MainWindow and close / 向主窗口发射请求信号并关闭
-        self.requests_write.emit(tasks)
-        self.accept()
+        m_idx = 0
+        try:
+            for i, photo in enumerate(self.photos):
+                m_idx = i + self.offset
+                if 0 <= m_idx < len(self.metadata_entries):
+                    exif = self._build_exif_dict(self.metadata_entries[m_idx])
+                    if exif:
+                        tasks.append({"file_path": photo.file_path, "exif_data": exif})
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("Write Metadata"), f"#{m_idx + 1}: {exc}")
+            return
+        if not tasks:
+            QMessageBox.warning(self, tr("Write Metadata"), "无有效匹配 / No matching edits")
+            return
+        reply = QMessageBox.question(self, tr("Write Metadata"),
+            tr("This will modify EXIF data in all {count} photos. Continue?").format(count=len(tasks)))
+        if reply == QMessageBox.StandardButton.Yes:
+            self.requests_write.emit(tasks)
+            self.accept()
 
-    def _build_exif_dict(self, entry: MetadataEntry) -> Dict[str, str]:
+    def _build_exif_dict(self, entry: MetadataEntry) -> dict[str, str]:
         exif = {}
         if entry.camera_make: exif['Make'] = entry.camera_make
         if entry.camera_model: exif['Model'] = entry.camera_model
@@ -739,10 +758,11 @@ class MetadataEditorDialog(QDialog):
         if entry.focal_length_35mm: 
             exif['FocalLengthIn35mmFormat'] = entry.focal_length_35mm.replace('mm', '').replace('MM', '').strip()
         if entry.film_stock:
-            exif['Film'] = entry.film_stock
             exif['ImageDescription'] = entry.film_stock
         if entry.location:
             gps = gps_utils.parse_gps_to_exif(entry.location)
+            if not gps and ("," in entry.location and re.match(r"^[+-]?\d", entry.location) or "°" in entry.location):
+                raise ValueError(entry.location)
             if gps:
                 exif['GPSLatitude'], exif['GPSLatitudeRef'], exif['GPSLongitude'], exif['GPSLongitudeRef'] = gps
         
@@ -757,7 +777,7 @@ class MetadataEditorDialog(QDialog):
             exif['DateTimeOriginal'] = d_clean
             
         if entry.notes: exif['UserComment'] = entry.notes
-        return exif
+        return MetadataValidator.normalize_fields(exif)
 
     def _on_photo_context_menu(self, pos):
         item = self.photo_list.itemAt(pos)
@@ -787,7 +807,8 @@ class MetadataEditorDialog(QDialog):
         
         reply = QMessageBox.question(self, tr("Remove Photo"), 
                                    tr("Exclude '{name}' from this task?").format(name=self.photos[index].file_name))
-        if reply == QMessageBox.Yes:
+        if reply == QMessageBox.StandardButton.Yes:
+            self._save_current_metadata()
             self.photos.pop(index)
             self._refresh_photo_list()
             # Safety: clamp index
@@ -801,7 +822,8 @@ class MetadataEditorDialog(QDialog):
             return
             
         reply = QMessageBox.question(self, tr("Remove Record"), tr("Delete this metadata record?"))
-        if reply == QMessageBox.Yes:
+        if reply == QMessageBox.StandardButton.Yes:
+            self._save_current_metadata()
             self.metadata_entries.pop(index)
             self._refresh_metadata_list()
             # Safety child load
@@ -848,8 +870,8 @@ class MetadataEditorDialog(QDialog):
 
     def _on_photo_reordered(self, parent, start, end, destination, row):
         """Handle Drag & Drop completion / 处理拖拽完成"""
-        # Small delay to ensure the list model has finished moving items
-        QTimer.singleShot(100, self._sync_photos_from_ui_list)
+        # rowsMoved already reflects the final order / 拖动完成后立即同步顺序
+        self._sync_photos_from_ui_list()
 
     def _sync_photos_from_ui_list(self):
         """Snapshot current QListWidget order to internal photos list / 同步 UI 顺序到内存列表"""

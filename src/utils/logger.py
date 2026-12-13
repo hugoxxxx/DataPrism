@@ -7,9 +7,8 @@ DataPrism 统一日志系统
 
 import logging
 import sys
-from pathlib import Path
-from datetime import datetime
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 
 def setup_logger(name='DataPrism', log_file=None, level=logging.INFO, max_bytes=10*1024*1024, backup_count=5):
@@ -35,7 +34,7 @@ def setup_logger(name='DataPrism', log_file=None, level=logging.INFO, max_bytes=
     logger.setLevel(level)
     
     # Console handler / 控制台处理器
-    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler = logging.StreamHandler(sys.stdout) if sys.stdout else logging.NullHandler()
     console_handler.setLevel(level)
     
     # Formatter with timestamp / 带时间戳的格式化器
@@ -112,6 +111,6 @@ def reconfigure_logger(log_file, level=logging.DEBUG, max_size_mb=10, backup_cou
 # Create default logger / 创建默认日志器
 default_logger = setup_logger(
     name='DataPrism',
-    log_file='dataprism.log',
+    log_file=None,
     level=logging.DEBUG
 )

@@ -1,5 +1,18 @@
 # DataPrism Change Log / 变更日志
 
+## [1.2.1] 2026-12-13 · 写入与导入修复 / Write and import fixes
+
+[复测结果 / Retest](docs/audit/RETEST_1.2.1.md)
+
+- 保存设置后新任务使用当前备份策略。保留胶卷快速写入会覆盖备注与描述的约定。 / New jobs respect backup preferences. Quick film writes intentionally update both comment and description.
+- 分文件核对标签和错误，修复批次重叠、读取超时、关闭等待与预览缓存。 / Verify tags per file and handle concurrent requests, timeouts, shutdown and preview caching.
+- 修复 CSV 字段冲突、坐标方向、曝光精度、取消操作与配置迁移。 / Fix CSV mapping, hemisphere handling, numeric precision, cancellation and settings migration.
+- 统一版本来源，加入 Windows 回归与启动检查，修复 wheel 资源、macOS 引擎选择和构建产物路径。 / Share one version, add Windows tests and launch checks, package wheel resources and fix engine and artifact selection.
+
+## 2026-12-13 · 代码审计 / Code audit
+
+- 新增[双语审计报告](docs/audit/00_EXECUTIVE_SUMMARY.md)、隔离复测脚本和 36、100、500 张性能记录，未修改应用逻辑。 / Added the bilingual audit, isolated probes and benchmarks for 36, 100 and 500 files. Application behavior is unchanged.
+
 ## [1.2.0] 2026-03-15 - Zero-Dependency & Portability / 零依赖与便携性强化
 - **ExifTool Bundling / 集成 ExifTool 引擎**:
     - **Engine Integration / 引擎内置**: Bundled `exiftool.exe` and its libraries directly into `src/resources/bin` (直接将 ExifTool 引擎及类库整合至 bin 目录，彻底消除外部依赖).

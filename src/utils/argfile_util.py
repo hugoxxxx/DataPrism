@@ -1,113 +1,69 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Utility for managing ExifTool Argfiles
-用于管理 ExifTool Argfile 的工具类
-"""
+"""UTF-8 ExifTool argument files / 每行仅一个参数。"""
 
+import html
 import os
+import re
 import tempfile
-from typing import List, Dict, Any
+from pathlib import Path
+
+
+def safe_path(path):
+    """拒绝行分隔符 / Never allow a path to introduce an argument."""
+    path = os.path.abspath(path)
+    if any(c in path for c in "\r\n\0"):
+        raise ValueError("Invalid path")
+    return path
+
 
 class ArgfileManager:
-    """
-    Manager for temporary ExifTool argument files
-    ExifTool 临时参数文件的管理器
-    """
-    
     @staticmethod
-    def create_read_args(file_paths: List[str]) -> str:
-        """
-        Create an argfile for reading metadata from multiple files
-        创建用于批量读取元数据的 argfile
-        
-        Args:
-            file_paths: List of file paths to read / 待读取的文件路径列表
-            
-        Returns:
-            Path to the temporary argfile / 临时参数文件的路径
-        """
-        # Create a temporary file that persists after closing
-        # 创建一个关闭后依然存在的临时文件
-        fd, path = tempfile.mkstemp(suffix='.args', prefix='dp_read_', text=True)
-        
+    def _create(lines):
+        """失败则清理 / Remove incomplete argument files."""
+        fd, path = tempfile.mkstemp(suffix=".args", prefix="dp_")
         try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as f:
-                # Basic read flags
-                f.write("-json\n")
-                f.write("-charset\n")
-                f.write("filename=utf8\n")
-                f.write("-charset\n")
-                f.write("utf8\n")
-                
-                # Add each file path
-                for p in file_paths:
-                    # Escape '#' if necessary (though ExifTool handles paths on newlines well)
-                    f.write(f"{p}\n")
+            with os.fdopen(fd, "w", encoding="utf8", newline="\n") as stream:
+                for line in lines:
+                    stream.write(line + "\n")
             return path
-        except Exception:
-            os.remove(path)
+        except BaseException:
+            ArgfileManager.cleanup(path)
             raise
 
     @staticmethod
-    def create_write_args(write_tasks: List[Dict[str, Any]], overwrite: bool = True, preserve_date: bool = True) -> str:
-        """
-        Create a complex argfile for batch writing metadata to multiple files
-        创建用于批量写入元数据的复杂 argfile
-        
-        Args:
-            write_tasks: List of {'file_path': str, 'exif_data': dict} / 写入任务列表
-            overwrite: Whether to overwrite original file / 是否覆盖原文件
-            preserve_date: Whether to preserve file modification date / 是否保留修改日期
-            
-        Returns:
-            Path to the temporary argfile / 临时参数文件的路径
-        """
-        fd, path = tempfile.mkstemp(suffix='.args', prefix='dp_write_', text=True)
-        
-        try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as f:
-                # Global flags / 全局标志
-                if overwrite:
-                    f.write("-overwrite_original\n")
-                if preserve_date:
-                    f.write("-P\n")
-                
-                f.write("-charset\n")
-                f.write("filename=utf8\n")
-                f.write("-charset\n")
-                f.write("utf8\n")
-                
-                # Per-file tasks / 每个文件的任务
-                # Format: -Tag=Value
-                #         Filepath
-                #         -execute
-                for task in write_tasks:
-                    file_path = task.get('file_path')
-                    exif_data = task.get('exif_data', {})
-                    
-                    if not file_path:
-                        continue
-                        
-                    for tag, value in exif_data.items():
-                        if value is not None:
-                            # Use -Tag=Value format
-                            # Note: ExifTool handles the escaping if we put them on separate lines
-                            f.write(f"-{tag}={value}\n")
-                    
-                    f.write(f"{file_path}\n")
-                    f.write("-execute\n")
-                    
-            return path
-        except Exception:
-            os.remove(path)
-            raise
-    
+    def create_read_args(file_paths):
+        """规范化读取路径 / Use absolute UTF-8 paths."""
+        return ArgfileManager._create(safe_path(p) for p in file_paths)
+
     @staticmethod
-    def cleanup(path: str):
-        """Clean up the temporary file / 清理临时文件"""
-        if path and os.path.exists(path):
-            try:
-                os.remove(path)
-            except Exception:
-                pass
+    def create_write_args(write_tasks, overwrite=True, preserve_date=True):
+        """逐文件状态与多行值 / Frame each response and escape multiline values."""
+
+        def arguments():
+            for index, task in enumerate(write_tasks):
+                if overwrite:
+                    yield "-overwrite_original"
+                if preserve_date:
+                    yield "-P"
+                yield "-charset"
+                yield "filename=utf8"
+                yield "-E"
+                for tag, value in task["exif_data"].items():
+                    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_:]*", tag):
+                        raise ValueError("Invalid metadata tag")
+                    if value is None:
+                        continue
+                    text = html.escape(str(value), quote=False)
+                    text = text.replace("\r", "&#13;").replace("\n", "&#10;")
+                    yield f"-{tag}={text}"
+                yield "-echo4"
+                yield "DP_END_" + str(index) + "=$" + "{status}"
+                yield safe_path(task["file_path"])
+                yield "-execute"
+
+        return ArgfileManager._create(arguments())
+
+    @staticmethod
+    def cleanup(path):
+        """删除临时参数 / Remove argument files."""
+        if path:
+            Path(path).unlink(missing_ok=True)
