@@ -836,6 +836,13 @@ def test_language_switch_and_activity(qtbot, monkeypatch):
             if language != get_current_language():
                 w.toggle_language()
             assert config.get("language").startswith(language)
+            zh = language == "zh"
+            assert w.template_btn.text() == ("获取导入模板" if zh else "Get Import Template")
+            assert w.json_import_btn.text() in w.template_btn.toolTip()
+            label = "模板" if zh else "Template"
+            assert [a.text() for a in w.template_btn.menu().actions()] == [
+                f"Excel {label} (.xlsx)", f"JSON {label} (.json)"
+            ]
             assert w.log_console.toPlainText().endswith(tr("Settings updated"))
             assert w.info_focal_native.text() == "-"
             assert w.empty_title.text() == tr("Add photos to begin")

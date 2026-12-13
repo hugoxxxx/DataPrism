@@ -159,8 +159,8 @@ class MainWindow(QMainWindow):
         self.template_btn = QPushButton()
         self.template_btn.setStyleSheet(StyleManager.get_button_style("ghost"))
         menu = QMenu(self.template_btn)
-        menu.addAction("Excel (.xlsx)", lambda: self.save_metadata_template("xlsx"))
-        menu.addAction("JSON (.json)", lambda: self.save_metadata_template("json"))
+        self.excel_template_action = menu.addAction("", lambda: self.save_metadata_template("xlsx"))
+        self.json_template_action = menu.addAction("", lambda: self.save_metadata_template("json"))
         self.template_btn.setMenu(menu)
         left_layout.addWidget(self.template_btn)
         
@@ -1112,8 +1112,10 @@ class MainWindow(QMainWindow):
         # Update sidebar / 更新侧边栏
         self.sidebar_title.setText(tr("Quick Write"))
         self.json_import_btn.setText(tr("Import Metadata"))
-        self.template_btn.setText(tr("Save template"))
-        self.template_btn.setToolTip(tr("Edit the example, then import it in photo order."))
+        self.template_btn.setText(tr("Get Import Template"))
+        self.template_btn.setToolTip(tr("Fill in the template, then open it with Import Metadata."))
+        self.excel_template_action.setText(tr("Excel Template (.xlsx)"))
+        self.json_template_action.setText(tr("JSON Template (.json)"))
         self.refresh_btn.setText(tr("Refresh EXIF"))
         
         self.quick_camera_make.setPlaceholderText(tr("Camera Make"))
@@ -1181,11 +1183,11 @@ class MainWindow(QMainWindow):
         """Copy the selected template atomically, preserving Excel formatting."""
         name = f"DataPrism-template.{extension}"
         kind = "Excel" if extension == "xlsx" else "JSON"
-        path, _ = QFileDialog.getSaveFileName(self, tr("Save template"), name, f"{kind} (*.{extension})")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Get Import Template"), name, f"{kind} (*.{extension})")
         if not path:
             return
         if Path(path).suffix.lower() != "." + extension:
-            QMessageBox.warning(self, tr("Save template"), tr("Expected .{ext} filename", ext=extension))
+            QMessageBox.warning(self, tr("Get Import Template"), tr("Expected .{ext} filename", ext=extension))
             return
         try:
             data = Path(get_resource_path("src/resources/" + name)).read_bytes()
@@ -1194,7 +1196,7 @@ class MainWindow(QMainWindow):
                 raise OSError(target.errorString())
             self.add_log("Template saved", path=path)
         except OSError as exc:
-            QMessageBox.warning(self, tr("Save template"), tr("Save failed: {error}", error=exc))
+            QMessageBox.warning(self, tr("Get Import Template"), tr("Save failed: {error}", error=exc))
 
     def import_metadata(self):
         """Import metadata from JSON/CSV/TXT and show editor dialog / 从 JSON/CSV/TXT 导入元数据并显示编辑对话框"""
