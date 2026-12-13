@@ -858,14 +858,15 @@ def test_language_switch_and_activity(qtbot, monkeypatch):
         sync_qt_language()
 
 
-def test_template_export_import_and_write(qtbot, photo, monkeypatch, tmp_path):
+@pytest.mark.parametrize("ext", ["json", "xlsx"])
+def test_template_export_import_and_write(ext, qtbot, photo, monkeypatch, tmp_path):
     from PySide6.QtWidgets import QFileDialog
 
     w = MainWindow()
     qtbot.addWidget(w)
-    template = tmp_path / "胶卷.json"
+    template = tmp_path / f"胶卷.{ext}"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(template), ""))
-    w.template_btn.click()
+    next(a for a in w.template_btn.menu().actions() if ext in a.text()).trigger()
     assert template.exists()
     items = MetadataParser().parse_file(str(template))
     assert len(items) == 2
@@ -1038,4 +1039,5 @@ def test_roll_examples_agree():
     def fields(entries):
         return [Editor._build_exif_dict(None, entry) for entry in entries]
     direct = parser.parse_file(str(examples / "frames.tsv"))
-    assert fields(expected) == fields(table) == fields(lines) == fields(direct)
+    excel = parser.parse_file(str(root / "src/resources/DataPrism-template.xlsx"))
+    assert fields(excel) == fields(expected) == fields(table) == fields(lines) == fields(direct)

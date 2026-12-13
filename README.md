@@ -22,7 +22,7 @@ DataPrism is a tool for managing photo EXIF metadata (元数据管理工具). It
 
 ## 元数据导入 / Metadata import
 
-1. 在左侧点击「另存 JSON 模板」，或使用[示例文件](src/resources/DataPrism-template.json)。示例为两张照片使用不同镜头的虚构记录，写入前请替换其中的器材、胶卷、地点、坐标和拍摄参数。 / Choose **Save JSON template** and replace the two example records with your own data.
+1. 在左侧点击「另存模板」中的「JSON (.json)」，或使用[示例文件](src/resources/DataPrism-template.json)。示例为两张照片使用不同镜头的虚构记录，写入前请替换其中的器材、胶卷、地点、坐标和拍摄参数。 / Choose **Save template** then **JSON (.json)** and replace the two example records with your own data.
 2. 保留 `dataprism_version` 为数字 `1`。`defaults` 是整卷共用字段，`frames` 中每个对象对应一张照片。省略字段会继承默认值，显式填写 `null` 或空字符串会跳过该字段，保留照片原值。 / Omitted fields inherit defaults. Explicit null or empty strings skip the field without clearing EXIF.
 3. 可在顶层填写卷名 `roll_name`。每张照片直接填写镜头品牌 `LensMake`、型号 `LensModel`、焦距 `FocalLength` 和等效焦距 `FocalLengthIn35mmFormat`。焦距以毫米为单位。 / Optionally set `roll_name` at the top level. Enter the lens make, model, focal length and 35 mm equivalent directly in each frame. Use millimetres for both focal lengths.
 4. 添加照片，点击「导入元数据」。核对预览中的文件名、帧号和匹配数量，再确认写入。 / Add photos and import metadata. Check filenames, frame numbers and the match count before writing.
@@ -46,11 +46,17 @@ DataPrism is a tool for managing photo EXIF metadata (元数据管理工具). It
 | `DateTimeOriginal` | `"2026-10-01 09:30:00"` |
 | `GPSLatitude`, `GPSLongitude` | 同时填写或同时省略。南纬、西经用负数 / Supply both coordinates. South and west are negative. |
 
-[TSV 表格示例](docs/import-examples/frames.tsv) · [JSONL 示例](docs/import-examples/frames.jsonl)
+### Excel 与其他格式 / Excel and other formats
 
-模板使用 UTF-8，字段名区分大小写。报错中的 `frames[0]` 指第一张。普通 JSON 支持单条对象、数组以及原有的胶卷日志结构。JSONL 和 NDJSON 每个非空行放一个独立照片对象，不能把带整卷默认值的模板拆成多行记录。CSV、TSV 和分隔文本 TXT 在首行填写列名，可在导入界面修改映射。Excel 工作簿请先另存为 UTF-8 CSV 或 TSV。
+在「另存模板」中选择 Excel (.xlsx)，替换第 2、3 行示例，每张照片一行。只读取第一张工作表，首行为列名，空行跳过。快门填文本（如 1/125），焦距用毫米，海拔用米。请将公式粘贴为值。保存后直接选择「导入元数据」，核对列映射和照片匹配。旧版 .xls 请先另存为 .xlsx。
 
-Use UTF-8 and exact template field names. Ordinary JSON can contain a single photo, an array or an existing film log. JSONL and NDJSON take one photo object per nonblank line. CSV, TSV and delimited TXT use a header row and editable column mapping. Export Excel workbooks to UTF-8 CSV or TSV first.
+Choose **Save template** then **Excel (.xlsx)**. Replace both sample rows with your own photos. Keep the headers in row 1 of the first worksheet. Use text for shutter speeds, millimetres for focal lengths and metres for altitude. Paste formulas as values. Import the saved workbook and check column and photo matching.
+
+[Excel 模板](src/resources/DataPrism-template.xlsx) · [TSV 表格示例](docs/import-examples/frames.tsv) · [JSONL 示例](docs/import-examples/frames.jsonl)
+
+JSON 模板使用 UTF-8，字段名区分大小写。报错中的 `frames[0]` 指第一张。普通 JSON 支持单条对象、数组以及原有的胶卷日志结构。JSONL 和 NDJSON 每个非空行放一个独立照片对象，不能把带整卷默认值的模板拆成多行记录。CSV、TSV 和分隔文本 TXT 在首行填写列名，可在导入界面修改映射。
+
+Use UTF-8 and exact template field names. Ordinary JSON can contain a single photo, an array or an existing film log. JSONL and NDJSON take one photo object per nonblank line. CSV, TSV and delimited TXT use a header row and editable column mapping.
 
 ## v1.3.0 · 自动调度 / Automatic scheduling
 

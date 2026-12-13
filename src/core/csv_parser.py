@@ -8,6 +8,9 @@ CSV 元数据导入解析器
 import csv
 import io
 import re
+from contextlib import closing
+from datetime import datetime
+from zipfile import BadZipFile, ZipFile
 from pathlib import Path
 
 from src.utils.i18n import tr
@@ -34,12 +37,15 @@ class CSVParser:
 
     def parse(self) -> tuple[list[str], list[dict[str, str]]]:
         """保留行序与缺失值 / Preserve row order and empty fields."""
+        self.rows, self.headers, self.issues = [], [], []
+        if Path(self.file_path).suffix.lower() == ".xlsx":
+            self._read_excel()
+            return self.headers, self.rows
         raw = Path(self.file_path).read_bytes()
         try:
             text = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             text = raw.decode("gb18030")
-        self.rows, self.headers, self.issues = [], [], []
         if not text.strip():
             return [], []
         first = text.splitlines()[0]
@@ -57,6 +63,44 @@ class CSVParser:
                 {key: cells[i].strip() if i < len(cells) else "" for i, key in enumerate(self.headers)}
             )
         return self.headers, self.rows
+
+    def _read_excel(self) -> None:
+        """Read one worksheet in order, ignoring formatted but empty rows."""
+        from openpyxl import load_workbook
+
+        try:
+            with ZipFile(self.file_path) as archive:
+                if sum(item.file_size for item in archive.infolist()) > 64 * 1024**2:
+                    raise ValueError(tr("Workbook too large"))
+        except BadZipFile as exc:
+            raise ValueError(tr("Invalid Excel workbook")) from exc
+
+        with closing(load_workbook(self.file_path, read_only=True, keep_links=False)) as book:
+            sheet = book.worksheets[0]
+            sheet.reset_dimensions()
+            for index, row in enumerate(sheet.iter_rows(), 1):
+                if index > 100001 or len(row) > 512:
+                    raise ValueError(tr("Workbook too large"))
+                values = []
+                for cell in row:
+                    if cell.data_type in ("f", "e"):
+                        raise ValueError(tr("Use plain values at {cell}", cell=cell.coordinate))
+                    value = cell.value
+                    if isinstance(value, datetime):
+                        value = value.strftime("%Y-%m-%d %H:%M:%S")
+                    elif isinstance(value, float) and value.is_integer():
+                        value = int(value)
+                    values.append("" if value is None else str(value).strip())
+                while values and not values[-1]:
+                    values.pop()
+                if index == 1:
+                    if not values or not all(values) or len(set(values)) != len(values):
+                        raise ValueError(tr("Empty or duplicate header"))
+                    self.headers = values
+                elif values:
+                    if len(values) > len(self.headers):
+                        self.issues.append(index)
+                    self.rows.append(dict(zip(self.headers, values + [""] * (len(self.headers) - len(values)))))
 
     def get_preview(self, num_rows: int = 5) -> list[dict[str, str]]:
         """

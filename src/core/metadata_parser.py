@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Universal metadata parser for JSON/JSONL/NDJSON/CSV/TSV/TXT formats
-通用元数据解析器，支持 JSON/JSONL/NDJSON/CSV/TSV/TXT 格式
+Universal metadata parser for JSON/JSONL/NDJSON/CSV/TSV/XLSX/TXT formats
+通用元数据解析器，支持 JSON/JSONL/NDJSON/CSV/TSV/XLSX/TXT 格式
 """
 
 import json
@@ -50,8 +50,8 @@ class MetadataEntry:
 
 class MetadataParser:
     """
-    Universal parser for JSON/JSONL/NDJSON/CSV/TSV/TXT metadata files
-    JSON/JSONL/NDJSON/CSV/TSV/TXT 元数据文件的通用解析器
+    Universal parser for JSON/JSONL/NDJSON/CSV/TSV/XLSX/TXT metadata files
+    JSON/JSONL/NDJSON/CSV/TSV/XLSX/TXT 元数据文件的通用解析器
     """
     
     def __init__(self):
@@ -76,7 +76,7 @@ class MetadataParser:
             return self._parse_json(file_path)
         elif file_ext in (".jsonl", ".ndjson"):
             return self._parse_json_lines(file_path)
-        elif file_ext in (".csv", ".tsv"):
+        elif file_ext in (".csv", ".tsv", ".xlsx"):
             return self._parse_csv(file_path)
         elif file_ext == '.txt':
             return self._parse_txt(file_path)

@@ -73,8 +73,12 @@ def main():
         if "--smoke-test" in sys.argv:
             # 仅检查引擎与窗口 / Check packaged resources without opening user files.
             from src.core.exif_process import Session
-            from src.utils.resource_mgr import get_exiftool_path
+            from src.core.metadata_parser import MetadataParser
+            from src.utils.resource_mgr import get_exiftool_path, get_resource_path
 
+            template = get_resource_path("src/resources/DataPrism-template.xlsx")
+            if not MetadataParser().parse_file(template):
+                raise RuntimeError("Excel template missing or empty")
             app.processEvents()
             session = Session(get_exiftool_path())
             try:

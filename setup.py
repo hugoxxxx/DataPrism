@@ -18,7 +18,7 @@ setup(
     packages=find_packages(include=["src", "src.*"]),
     package_data={"src": resources},
     python_requires=">=3.10",
-    install_requires=["psutil>=5.9", "PySide6>=6.10.0", "piexif>=1.1.3", "Pillow>=11.0.0"],
+    install_requires=["openpyxl>=3.1.5", "psutil>=5.9", "PySide6>=6.10.0", "piexif>=1.1.3", "Pillow>=11.0.0"],
     extras_require={"dev": ["pytest>=8", "pytest-cov>=4.1", "pytest-qt", "hypothesis"]},
     entry_points={"console_scripts": ["dataprism=src.app:main"]},
 )

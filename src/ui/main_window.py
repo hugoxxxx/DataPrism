@@ -11,7 +11,7 @@ from collections import OrderedDict, deque
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QEvent, QSize, Qt, QThread, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QEvent, QIODevice, QSaveFile, QSize, Qt, QThread, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut, QTransform
 from PySide6.QtWidgets import (
     QComboBox,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QProgressDialog,
@@ -35,7 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from src import __version__
-from src.core.config import get_config, save_json
+from src.core.config import get_config
 from src.core.exif_worker import ExifToolWorker
 from src.core.metadata_parser import MetadataParser
 from src.core.photo_model import PhotoDataModel
@@ -157,7 +158,10 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(self.json_import_btn)
         self.template_btn = QPushButton()
         self.template_btn.setStyleSheet(StyleManager.get_button_style("ghost"))
-        self.template_btn.clicked.connect(self.save_metadata_template)
+        menu = QMenu(self.template_btn)
+        menu.addAction("Excel (.xlsx)", lambda: self.save_metadata_template("xlsx"))
+        menu.addAction("JSON (.json)", lambda: self.save_metadata_template("json"))
+        self.template_btn.setMenu(menu)
         left_layout.addWidget(self.template_btn)
         
         left_layout.addSpacing(2)
@@ -1108,7 +1112,7 @@ class MainWindow(QMainWindow):
         # Update sidebar / 更新侧边栏
         self.sidebar_title.setText(tr("Quick Write"))
         self.json_import_btn.setText(tr("Import Metadata"))
-        self.template_btn.setText(tr("Save JSON template"))
+        self.template_btn.setText(tr("Save template"))
         self.template_btn.setToolTip(tr("Edit the example, then import it in photo order."))
         self.refresh_btn.setText(tr("Refresh EXIF"))
         
@@ -1173,21 +1177,24 @@ class MainWindow(QMainWindow):
         # 刷新当前选中项显示
         self._refresh_inspector()
     
-    def save_metadata_template(self):
-        """Export a fresh example without reading the user's photos."""
-        name = "DataPrism-template.json"
-        path, _ = QFileDialog.getSaveFileName(self, tr("Save JSON template"), name, "JSON (*.json)")
+    def save_metadata_template(self, extension="json"):
+        """Copy the selected template atomically, preserving Excel formatting."""
+        name = f"DataPrism-template.{extension}"
+        kind = "Excel" if extension == "xlsx" else "JSON"
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save template"), name, f"{kind} (*.{extension})")
         if not path:
             return
-        if not path.lower().endswith(".json"):
-            QMessageBox.warning(self, tr("Save JSON template"), tr("Choose a filename ending in .json"))
+        if Path(path).suffix.lower() != "." + extension:
+            QMessageBox.warning(self, tr("Save template"), tr("Expected .{ext} filename", ext=extension))
             return
         try:
-            source = Path(get_resource_path("src/resources/" + name))
-            save_json(Path(path), json.loads(source.read_text(encoding="utf8")))
-            self.add_log("JSON template saved", path=path)
-        except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, tr("Save JSON template"), tr("Save failed: {error}", error=exc))
+            data = Path(get_resource_path("src/resources/" + name)).read_bytes()
+            target = QSaveFile(path)
+            if not target.open(QIODevice.OpenModeFlag.WriteOnly) or target.write(data) != len(data) or not target.commit():
+                raise OSError(target.errorString())
+            self.add_log("Template saved", path=path)
+        except OSError as exc:
+            QMessageBox.warning(self, tr("Save template"), tr("Save failed: {error}", error=exc))
 
     def import_metadata(self):
         """Import metadata from JSON/CSV/TXT and show editor dialog / 从 JSON/CSV/TXT 导入元数据并显示编辑对话框"""
@@ -1209,7 +1216,7 @@ class MainWindow(QMainWindow):
             self,
             tr("Select metadata file"),
             last_path,
-            tr("Metadata Files (*.json *.jsonl *.ndjson *.csv *.tsv *.txt)")
+            tr("Metadata Files (*.json *.jsonl *.ndjson *.xlsx *.csv *.tsv *.txt)")
         )
         
         if not file_path:
@@ -1221,7 +1228,7 @@ class MainWindow(QMainWindow):
         try:
             # Check file type and parse accordingly
             # 根据文件类型选择解析方式
-            if file_path.lower().endswith(('.csv', '.tsv', '.txt')):
+            if file_path.lower().endswith(('.xlsx', '.csv', '.tsv', '.txt')):
                 from src.core.csv_parser import CSVParser
                 
                 # Parse CSV file

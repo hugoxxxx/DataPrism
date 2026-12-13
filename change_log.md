@@ -2,6 +2,7 @@
 
 ## [1.3.0] 2026-12-13 · 自动并发与写入加速 / Adaptive concurrency
 
+- 新增 Excel 模板，可直接导入 .xlsx 文件的第一张工作表。 / Save an Excel template and import the first worksheet directly.
 - 胶卷模板支持卷名、帧号、逐张填写的镜头信息、地点名称、坐标与海拔。主表和导入编辑器分开显示这些字段，保留胶卷快速编辑覆盖备注的约定。 / Expanded film metadata and independent location fields. Quick film edits retain their existing comment behavior.
 - 自动按文件名尾号匹配帧号，可切换至列表顺序。预览与写入使用相同的匹配关系。 / Match by frame or order with a shared preview and write plan.
 
